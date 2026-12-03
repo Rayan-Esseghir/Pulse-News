@@ -1,6 +1,6 @@
 # Pulse V4+ — Personal News, Social Pulse & Live Trends Intelligence
 
-> **Live Website:** [https://your-app-name.onrender.com](https://your-app-name.onrender.com) *(replace with your deployed Render URL)*
+> **Live Website:** [https://pulse-news-y0w3.onrender.com](https://pulse-news-y0w3.onrender.com)
 
 A zero-dependency, Algeria-first personal news, social pulse, and live trends intelligence hub built with **Vanilla ES6+ JavaScript**, **CSS3**, **HTML5**, and a lightweight **Node.js (>= 18)** backend using only built-in modules.
 
