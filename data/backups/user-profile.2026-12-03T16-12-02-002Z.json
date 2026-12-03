@@ -1,0 +1,21 @@
+{
+  "bookmarks": [],
+  "readHistory": [],
+  "mutedWords": [],
+  "mutedSources": [],
+  "watchlist": [],
+  "savedViews": [],
+  "settings": {
+    "theme": "obsidian",
+    "accent": "#3b82f6",
+    "layout": "grid",
+    "fontPair": "sans",
+    "fontSize": 15,
+    "density": "cozy",
+    "showThumbnails": true,
+    "autoRtl": true,
+    "translateTarget": "off",
+    "autoRefreshMins": 15
+  },
+  "updatedAt": 1796314302489
+}

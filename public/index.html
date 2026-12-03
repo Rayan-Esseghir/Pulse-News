@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="obsidian">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pulse V4 — Personal News, Social Pulse & Live Trends Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/themes.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/components.css" />
+</head>
+<body>
+  <div id="contextBar" class="context-bar hidden" aria-label="Context bar">
+    <div class="context-bar-inner">
+      <div class="context-group">
+        <span id="ctxAlgiersClock" class="context-item">🇩🇿 Algiers --:--</span>
+        <span id="ctxAlgiersWeather" class="context-item">☀️ --°C</span>
+      </div>
+      <div class="context-group">
+        <span id="ctxEurDzd" class="context-item">EUR/DZD --</span>
+        <span id="ctxUsdDzd" class="context-item">USD/DZD --</span>
+        <button id="ctxCloseBtn" class="btn btn-sm" type="button" title="Hide context bar" aria-label="Hide context bar">✕</button>
+      </div>
+    </div>
+  </div>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="header-top">
+        <div class="brand">
+          <span class="brand-mark">◆</span>
+          <div>
+            <h1 class="brand-title">Pulse <span style="opacity:0.6;font-weight:400;">V4</span></h1>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="refreshCountdown" style="font-size:0.75rem;color:var(--text-muted);"></span>
+          <button id="contextBarToggleBtn" class="btn btn-sm" type="button" title="Toggle Algiers Context Bar">🇩🇿</button>
+          <button id="cmdPaletteBtn" class="btn btn-sm" type="button" title="Command Palette (Ctrl+K)">⌘K</button>
+          <select id="layoutSelect" class="select" aria-label="Layout">
+            <option value="grid">⊞ Magazine Grid</option>
+            <option value="list">☰ Compact List</option>
+            <option value="masonry">🧱 Masonry Visual</option>
+            <option value="newspaper">📰 3-Col Newspaper</option>
+          </select>
+          <select id="themeSelect" class="select" aria-label="Theme">
+            <option value="obsidian">🌑 Obsidian Dark</option>
+            <option value="light">☀️ Editorial Light</option>
+            <option value="sepia">📜 Warm Sepia</option>
+            <option value="oled">🖤 Midnight OLED</option>
+            <option value="terminal">💚 Emerald Terminal</option>
+          </select>
+          <button id="refreshBtn" class="btn btn-primary" type="button">↻ Refresh</button>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <input id="searchInput" class="input" style="flex:1;min-width:220px;" type="search" placeholder='Boolean search: "AI" -crypto source:bbc lang:ar ...' />
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <select id="regionFilter" class="select">
+            <option value="all">🌍 All Regions</option>
+            <option value="DZ">🇩🇿 Algeria</option>
+            <option value="MENA">🌙 MENA</option>
+            <option value="GLOBAL">🌐 Global</option>
+            <option value="US">🇺🇸 US</option>
+            <option value="UK">🇬🇧 UK</option>
+          </select>
+          <select id="langFilter" class="select">
+            <option value="all">All Languages</option>
+            <option value="ar">العربية</option>
+            <option value="en">English</option>
+            <option value="fr">Français</option>
+          </select>
+          <select id="timeFilter" class="select">
+            <option value="all">All Time</option>
+            <option value="1h">Last 1h</option>
+            <option value="6h">Last 6h</option>
+            <option value="24h">Today 24h</option>
+            <option value="3d">3 Days</option>
+            <option value="7d">7 Days</option>
+          </select>
+          <select id="sortSelect" class="select">
+            <option value="trending">✨ Smart Trending</option>
+            <option value="newest">🕒 Newest First</option>
+            <option value="clustered">🌐 Most Covered</option>
+            <option value="engagement">🔥 Highest Engagement</option>
+            <option value="az">🔤 Source A–Z</option>
+          </select>
+          <button id="cleanFeedBtn" class="btn btn-sm btn-primary" type="button" aria-pressed="true" title="Hide Memes & Clickbait">🛡️ Clean Feed</button>
+          <button id="hiddenNoisyBtn" class="btn btn-sm hidden" type="button" title="Review hidden noisy items">Hidden: 0</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <nav id="mainNav" style="display:flex;flex-direction:column;gap:4px;">
+        <a href="#today" class="nav-item active" data-view="today"><span>📰 Today's Feed</span></a>
+        <a href="#trends" class="nav-item" data-view="trends"><span>🔥 Trends & Radar</span></a>
+        <a href="#social" class="nav-item" data-view="social"><span>⚡ Social Pulse</span></a>
+        <a href="#topics" class="nav-item" data-view="topics"><span>🧭 16 Topics</span></a>
+        <a href="#saved" class="nav-item" data-view="saved"><span>🔖 Bookmarks</span><span id="savedCount">0</span></a>
+        <a href="#settings" class="nav-item" data-view="settings"><span>⚙️ Control Center</span></a>
+      </nav>
+
+      <div class="panel-card" style="padding:10px;margin:0;">
+        <div style="font-size:0.74rem;font-weight:600;color:var(--text-muted);margin-bottom:6px;">SMART VIEWS</div>
+        <div id="smartViewsList" style="display:flex;flex-direction:column;gap:4px;"></div>
+      </div>
+
+      <button id="analyticsBtn" class="btn btn-sm" type="button">📊 Stats & Insights</button>
+    </aside>
+
+    <main id="mainContent" style="min-width:0;">
+      <div id="trendsTicker" class="trends-ticker"></div>
+      <div id="activeFiltersBar" class="status-banner hidden" style="flex-wrap:wrap;gap:6px;"></div>
+      <div id="subViewContainer"></div>
+      <section id="feedContainer" class="feed-grid"></section>
+    </main>
+  </div>
+
+  <!-- Reader Modal -->
+  <div id="readerModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div id="modalMeta" style="font-size:0.78rem;color:var(--text-muted);"></div>
+        <div style="display:flex;gap:6px;">
+          <button id="modalReadFullBtn" class="btn btn-sm" type="button">📖 Full Article</button>
+          <button id="modalTranslateBtn" class="btn btn-sm" type="button">🌐 Translate</button>
+          <button id="closeReaderBtn" class="btn btn-sm" type="button">✕</button>
+        </div>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="modalBookmarkBtn" class="btn btn-sm" type="button">🔖 Bookmark</button>
+        <a id="modalOpenLink" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener noreferrer">Open Original ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Command Palette (Ctrl+K) -->
+  <div id="cmdModal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:520px;">
+      <div class="modal-header">
+        <input id="cmdInput" class="input" style="width:100%;" placeholder="Jump to topic, view, or action..." />
+      </div>
+      <div id="cmdResults" class="modal-body" style="max-height:320px;"></div>
+    </div>
+  </div>
+
+  <!-- Analytics Drawer Modal -->
+  <div id="analyticsModal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:600px;">
+      <div class="modal-header">
+        <strong>📊 Stats & Insights</strong>
+        <button id="closeAnalyticsBtn" class="btn btn-sm" type="button">✕</button>
+      </div>
+      <div id="analyticsBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

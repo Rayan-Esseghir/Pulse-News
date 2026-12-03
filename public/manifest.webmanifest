@@ -1,0 +1,16 @@
+{
+  "name": "Pulse — Personal News",
+  "short_name": "Pulse",
+  "description": "Algeria-first personal news, social pulse & live trends intelligence",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f1115",
+  "theme_color": "#3b82f6",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

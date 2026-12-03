@@ -1,0 +1,27 @@
+{
+  "bookmarks": [],
+  "readHistory": [],
+  "mutedWords": [],
+  "mutedSources": [],
+  "watchlist": [
+    "Algeria",
+    "AI",
+    "GPT",
+    "Cybersecurity",
+    "Champions League"
+  ],
+  "savedViews": [],
+  "settings": {
+    "theme": "obsidian",
+    "accent": "#3b82f6",
+    "layout": "grid",
+    "fontPair": "sans",
+    "fontSize": 15,
+    "density": "cozy",
+    "showThumbnails": true,
+    "autoRtl": true,
+    "translateTarget": "off",
+    "autoRefreshMins": 15
+  },
+  "updatedAt": 1796314053217
+}
