@@ -1,6 +1,10 @@
 # Pulse V4+ — Personal News, Social Pulse & Live Trends Intelligence
 
-A zero-dependency, Algeria-first personal news, social pulse, and live trends intelligence hub built with **Vanilla ES6+ JavaScript**, **CSS3**, **HTML5**, and a lightweight **Node.js (>= 20)** backend using only built-in modules.
+> **Live Website:** [https://your-app-name.onrender.com](https://your-app-name.onrender.com) *(replace with your deployed Render URL)*
+
+A zero-dependency, Algeria-first personal news, social pulse, and live trends intelligence hub built with **Vanilla ES6+ JavaScript**, **CSS3**, **HTML5**, and a lightweight **Node.js (>= 18)** backend using only built-in modules.
+
+> **Privacy Note:** `data/` is gitignored, so your personal bookmarks, watchlist, and reading history are never committed or shared when deploying. Fresh cloud containers initialize an empty `data/` directory automatically.
 
 ## Key Features
 

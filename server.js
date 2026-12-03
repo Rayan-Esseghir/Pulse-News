@@ -31,7 +31,7 @@ import { clusterArticlesServer, detectBreaking, extractTrendsSnapshot } from './
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = path.join(__dirname, 'data');
 const PUBLIC_DIR = path.resolve(__dirname, 'public');
 
@@ -546,7 +546,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return sendJson(res, 204, {});
   const reqUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
-  if (reqUrl.pathname === '/api/health') {
+  if (reqUrl.pathname === '/health' || reqUrl.pathname === '/api/health') {
     return sendJson(res, 200, { ok: true, uptime: process.uptime(), refreshState });
   }
 
@@ -728,7 +728,7 @@ const server = http.createServer(async (req, res) => {
   return handleStatic(reqUrl, res);
 });
 
-const HOST = process.env.HOST || '127.0.0.1';
+const HOST = process.env.HOST || '0.0.0.0';
 server.listen(PORT, HOST, () => {
   console.log(`Pulse V4 Portfolio Server running at http://${HOST}:${PORT}`);
 });

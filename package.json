@@ -3,8 +3,9 @@
   "version": "4.1.0",
   "description": "Zero-dependency personal news, social pulse & live trends intelligence",
   "type": "module",
+  "main": "server.js",
   "engines": {
-    "node": ">=20"
+    "node": ">=18.0.0"
   },
   "scripts": {
     "start": "node server.js",
