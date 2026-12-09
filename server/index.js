@@ -7,33 +7,35 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_SOURCES } from './public/js/feeds.js';
-import { computeNoise } from './public/js/noiseFilter.js';
+import { DEFAULT_SOURCES } from '../public/js/feeds.js';
+import { computeNoise } from '../public/js/noiseFilter.js';
 import {
-  parseFeedXml,
-  decodeFeedBuffer,
+  cleanText,
+  decodeHtmlEntities,
   canonicalizeUrl,
   makeArticleId,
   normalizeTitleForDedupe,
   sanitizeImageUrl,
-} from './server/parser.js';
-import { TTLCache } from './server/cache.js';
+} from './parser.js';
+import { TTLCache } from './cache.js';
 import {
   readJsonSafe,
   enqueueWrite,
   flushAllWrites,
   mergeDefaultSources,
   pruneOldArticles,
-} from './server/storage.js';
-import { fetchSourceWithHealth, discoverFeed } from './server/ingest.js';
-import { clusterArticlesServer, detectBreaking, extractTrendsSnapshot } from './server/intelligence.js';
+} from './storage.js';
+import { fetchSourceWithHealth, discoverFeed } from './ingest.js';
+import { clusterArticlesServer, detectBreaking, extractTrendsSnapshot } from './intelligence.js';
+import { safeFetch } from './lib/ssrf.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
-const DATA_DIR = path.join(__dirname, 'data');
-const PUBLIC_DIR = path.resolve(__dirname, 'public');
+const DATA_DIR = path.resolve(__dirname, '..', 'data');
+const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
 
 const DB_PATHS = {
   sources: path.join(DATA_DIR, 'sources.json'),
@@ -59,12 +61,13 @@ const BROWSER_HEADERS = {
   'Accept-Language': 'ar,en-US;q=0.9,fr;q=0.8',
 };
 
-const proxyCache = new TTLCache({ max: 200, ttlMs: 10 * 60 * 1000 });
-const ogCache = new TTLCache({ max: 500, ttlMs: 6 * 60 * 60 * 1000 });
-const readCache = new TTLCache({ max: 200, ttlMs: 60 * 60 * 1000 });
-const socialCache = new TTLCache({ max: 10, ttlMs: 5 * 60 * 1000 });
-const trendsCache = new TTLCache({ max: 20, ttlMs: 5 * 60 * 1000 });
-const contextCache = new TTLCache({ max: 5, ttlMs: 15 * 60 * 1000 });
+const TEN_MINS = 10 * 60 * 1000;
+const proxyCache = new TTLCache({ max: 200, ttlMs: TEN_MINS });
+const ogCache = new TTLCache({ max: 500, ttlMs: TEN_MINS });
+const readCache = new TTLCache({ max: 200, ttlMs: TEN_MINS });
+const socialCache = new TTLCache({ max: 10, ttlMs: TEN_MINS });
+const trendsCache = new TTLCache({ max: 20, ttlMs: TEN_MINS });
+const contextCache = new TTLCache({ max: 5, ttlMs: TEN_MINS });
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
 let refreshState = { running: false, total: 0, completed: 0, lastRun: null };
 
@@ -117,78 +120,64 @@ function readJson(filePath, fallback) {
   }
 }
 
-function sendJson(res, status, data) {
+function sendJson(res, status, data, extraHeaders = {}) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
+    ...extraHeaders,
   });
   res.end(JSON.stringify(data));
 }
 
-function readBody(req) {
-  return new Promise((resolve) => {
-    let body = '';
-    req.on('data', (chunk) => { body += chunk; });
+function readBody(req, maxBytes = 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    let aborted = false;
+    req.on('data', (chunk) => {
+      if (aborted) return;
+      total += chunk.length;
+      if (total > maxBytes) {
+        aborted = true;
+        reject(Object.assign(new Error('Payload too large'), { status: 413 }));
+        return;
+      }
+      chunks.push(chunk);
+    });
     req.on('end', () => {
-      try { resolve(JSON.parse(body || '{}')); } catch { resolve({}); }
+      if (aborted) return;
+      const raw = Buffer.concat(chunks).toString('utf8');
+      if (!raw.trim()) return resolve({});
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(Object.assign(new Error('Invalid JSON body'), { status: 400 }));
+      }
+    });
+    req.on('error', (err) => {
+      if (!aborted) reject(Object.assign(err, { status: 400 }));
     });
   });
 }
 
-function decodeEntities(str) {
-  return String(str || '')
-    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ');
-}
-
-function stripTags(html) {
-  return decodeEntities(String(html || '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+function validateStatePayload(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return 'Body must be a JSON object';
+  const arrayFields = ['bookmarks', 'readHistory', 'mutedWords', 'mutedSources', 'watchlist', 'savedViews', 'customRules'];
+  for (const field of arrayFields) {
+    if (body[field] !== undefined && !Array.isArray(body[field])) {
+      return `Field "${field}" must be an array`;
+    }
+  }
+  if (body.settings !== undefined && (!body.settings || typeof body.settings !== 'object' || Array.isArray(body.settings))) {
+    return 'Field "settings" must be an object';
+  }
+  return null;
 }
 
 function extractMeta(html, attr, val) {
   const r1 = new RegExp(`<meta[^>]+${attr}=["']${val}["'][^>]+content=["']([^"']+)["']`, 'i');
   const r2 = new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+${attr}=["']${val}["']`, 'i');
   const m = html.match(r1) || html.match(r2);
-  return m ? decodeEntities(m[1]) : null;
-}
-
-function parseRssItems(xml, source) {
-  const items = [];
-  const itemMatches = xml.match(/<(item|entry)\b[\s\S]*?<\/\1>/gi) || [];
-  for (let i = 0; i < Math.min(itemMatches.length, 12); i += 1) {
-    const block = itemMatches[i];
-    const title = stripTags((block.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '');
-    if (!title) continue;
-    const linkHref = (block.match(/<link[^>]+href=["']([^"']+)["']/i) || [])[1];
-    const linkText = stripTags((block.match(/<link[^>]*>([\s\S]*?)<\/link>/i) || [])[1] || '');
-    const url = linkHref || linkText || '#';
-    const descRaw = (block.match(/<(description|summary|content)[^>]*>([\s\S]*?)<\/\1>/i) || [])[2] || '';
-    const pubRaw = stripTags((block.match(/<(pubDate|published|updated)[^>]*>([\s\S]*?)<\/\1>/i) || [])[2] || '');
-    const mediaUrl =
-      (block.match(/<media:(content|thumbnail)[^>]+url=["']([^"']+)["']/i) || [])[2] ||
-      (block.match(/<enclosure[^>]+url=["']([^"']+)["']/i) || [])[1] ||
-      (descRaw.match(/<img[^>]+src=["']([^"']+)["']/i) || [])[1] ||
-      null;
-    const videoId = (block.match(/<yt:videoId[^>]*>([\s\S]*?)<\/yt:videoId>/i) || [])[1]?.trim() || null;
-
-    items.push({
-      id: `${source.id}-${Buffer.from(url).toString('base64').slice(0, 14)}`,
-      title,
-      summary: stripTags(descRaw).slice(0, 260) || 'Click to read full story.',
-      url,
-      image: mediaUrl,
-      videoId,
-      source: source.name,
-      sourceId: source.id,
-      topic: source.topic,
-      region: source.region || 'GLOBAL',
-      lang: source.lang || 'en',
-      type: source.type || 'news',
-      platform: source.platform || (videoId ? 'youtube' : 'news'),
-      publishedAt: pubRaw ? Date.parse(pubRaw) || Date.now() : Date.now(),
-      engagement: 0,
-    });
-  }
-  return items;
+  return m ? decodeHtmlEntities(m[1]) : null;
 }
 
 function dedupeArticles(list) {
@@ -234,15 +223,17 @@ async function runBackgroundRefresh() {
   refreshState = { running: true, total: sources.length, completed: 0, lastRun: Date.now() };
 
   const allArticles = [];
-  const BATCH = 8;
-  for (let i = 0; i < sources.length; i += BATCH) {
-    const chunk = sources.slice(i, i + BATCH);
-    const results = await Promise.all(chunk.map((s) => fetchSourceWithHealth(s, BROWSER_HEADERS)));
-    results.forEach((r) => {
+  const CONCURRENCY = 6;
+  let nextIdx = 0;
+  async function worker() {
+    while (nextIdx < sources.length) {
+      const src = sources[nextIdx++];
+      const r = await fetchSourceWithHealth(src, BROWSER_HEADERS);
       allArticles.push(...r.items);
       refreshState.completed += 1;
-    });
+    }
   }
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, sources.length) }, () => worker()));
 
   enqueueWrite(DB_PATHS.sources, allSources, { backupDir: BACKUP_DIR });
   const profile = readJsonSafe(DB_PATHS.profile, {});
@@ -250,7 +241,12 @@ async function runBackgroundRefresh() {
   const maxDays = profile.settings?.autoPruneDays || 14;
   const existing = readJsonSafe(DB_PATHS.articles, []);
   let merged = pruneOldArticles(dedupeArticles([...allArticles, ...existing]), maxDays, bookmarkedIds)
-    .sort((a, b) => (b.publishedAt || 0) - (a.publishedAt || 0))
+    .sort((a, b) => {
+      const estA = Boolean(a.dateEstimated || a.dateApprox);
+      const estB = Boolean(b.dateEstimated || b.dateApprox);
+      if (estA !== estB) return estA ? 1 : -1;
+      return (b.publishedAt || 0) - (a.publishedAt || 0);
+    })
     .slice(0, 3000);
   merged = clusterArticlesServer(merged);
   merged = detectBreaking(merged, profile.watchlist || []);
@@ -278,11 +274,11 @@ async function handleGoogleTrends(geo, res) {
     const xml = await r.text();
     const blocks = xml.match(/<item>[\s\S]*?<\/item>/gi) || [];
     const trends = blocks.slice(0, 15).map((b) => ({
-      title: stripTags((b.match(/<title>([\s\S]*?)<\/title>/i) || [])[1] || ''),
-      traffic: stripTags((b.match(/<ht:approx_traffic>([\s\S]*?)<\/ht:approx_traffic>/i) || [])[1] || '1K+'),
-      image: stripTags((b.match(/<ht:picture>([\s\S]*?)<\/ht:picture>/i) || [])[1] || '') || null,
-      url: stripTags((b.match(/<ht:news_item_url>([\s\S]*?)<\/ht:news_item_url>/i) || [])[1] || '') || '#',
-      newsTitle: stripTags((b.match(/<ht:news_item_title>([\s\S]*?)<\/ht:news_item_title>/i) || [])[1] || ''),
+      title: cleanText((b.match(/<title>([\s\S]*?)<\/title>/i) || [])[1] || ''),
+      traffic: cleanText((b.match(/<ht:approx_traffic>([\s\S]*?)<\/ht:approx_traffic>/i) || [])[1] || '1K+'),
+      image: cleanText((b.match(/<ht:picture>([\s\S]*?)<\/ht:picture>/i) || [])[1] || '') || null,
+      url: cleanText((b.match(/<ht:news_item_url>([\s\S]*?)<\/ht:news_item_url>/i) || [])[1] || '') || '#',
+      newsTitle: cleanText((b.match(/<ht:news_item_title>([\s\S]*?)<\/ht:news_item_title>/i) || [])[1] || ''),
     }));
     return sendJson(res, 200, { geo, trends });
   } catch (err) {
@@ -300,8 +296,8 @@ async function handleSocialAggregate(res) {
         if (Array.isArray(arr)) {
           arr.forEach((s) => posts.push({
             id: `masto-${s.id}`,
-            title: stripTags(s.content).slice(0, 120),
-            summary: stripTags(s.content),
+            title: cleanText(s.content).slice(0, 120),
+            summary: cleanText(s.content),
             url: s.url,
             image: s.media_attachments?.[0]?.preview_url || null,
             avatar: s.account?.avatar || null,
@@ -400,7 +396,7 @@ async function handleTelegram(channel, res) {
     const html = await r.text();
     const blocks = html.match(/<div class="tgme_widget_message_wrap[\s\S]*?(?=<div class="tgme_widget_message_wrap|$)/gi) || [];
     const posts = blocks.slice(-10).map((b, i) => {
-      const text = stripTags((b.match(/<div class="tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/i) || [])[1] || '');
+      const text = cleanText((b.match(/<div class="tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/i) || [])[1] || '');
       if (!text) return null;
       const url = (b.match(/class="tgme_widget_message_date"[^>]+href="([^"]+)"/i) || [])[1] || `https://t.me/s/${channel}`;
       const img = (b.match(/tgme_widget_message_photo_wrap[^>]+style="[^"]*url\('([^']+)'\)/i) || [])[1] || null;
@@ -428,21 +424,22 @@ async function handleRead(target, res) {
   if (!target) return sendJson(res, 400, { error: 'Missing url' });
   if (readCache.has(target)) return sendJson(res, 200, readCache.get(target));
   try {
-    const r = await fetch(target, { headers: BROWSER_HEADERS, redirect: 'follow', signal: AbortSignal.timeout(10000) });
-    const html = await r.text();
-    const title = extractMeta(html, 'property', 'og:title') || stripTags((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '');
+    const { finalUrl, buffer } = await safeFetch(target, { headers: BROWSER_HEADERS, timeoutMs: 8000, maxBytes: 2 * 1024 * 1024, maxRedirects: 3 });
+    const html = buffer.toString('utf8');
+    const title = extractMeta(html, 'property', 'og:title') || cleanText((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '');
     const image = extractMeta(html, 'property', 'og:image') || extractMeta(html, 'name', 'twitter:image');
-    const siteName = extractMeta(html, 'property', 'og:site_name') || new URL(r.url || target).hostname;
+    const siteName = extractMeta(html, 'property', 'og:site_name') || new URL(finalUrl || target).hostname;
     const cleaned = html.replace(/<(script|style|nav|footer|aside)[\s\S]*?<\/\1>/gi, ' ');
     const paragraphs = [...cleaned.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
-      .map((m) => stripTags(m[1]))
+      .map((m) => cleanText(m[1]))
       .filter((t) => t.length >= 45)
       .slice(0, 30);
     const data = { title, image, siteName, paragraphs };
     readCache.set(target, data);
     return sendJson(res, 200, data);
   } catch (err) {
-    return sendJson(res, 502, { error: err.message });
+    const status = err.message?.includes('Blocked') || err.message?.includes('Only http') ? 403 : 502;
+    return sendJson(res, status, { error: err.message });
   }
 }
 
@@ -467,8 +464,15 @@ function handleStatic(reqUrl, res) {
     return res.end('Bad Request');
   }
   if (reqPath === '/') reqPath = '/index.html';
-  // Block dotfiles (e.g. /.env, /.git)
-  if (reqPath.split('/').some((seg) => seg.startsWith('.'))) {
+  // Block .. traversal, dotfiles (e.g. /.env, /.git), /server/*, and /data/*
+  const segments = reqPath.split(/[\\/]/);
+  if (
+    reqPath === '/server' ||
+    reqPath.startsWith('/server/') ||
+    reqPath === '/data' ||
+    reqPath.startsWith('/data/') ||
+    segments.some((seg) => seg === '..' || seg.startsWith('.'))
+  ) {
     res.writeHead(403);
     return res.end('Forbidden');
   }
@@ -625,8 +629,8 @@ const server = http.createServer(async (req, res) => {
     const until = Number(sp.get('until') || 0);
     const hasImage = sp.get('hasImage') === '1';
     const sort = sp.get('sort') || 'newest';
-    const limit = Math.min(3000, Math.max(1, Number(sp.get('limit') || 3000)));
-    const offset = Math.max(0, Number(sp.get('offset') || 0));
+    const limit = Math.min(300, Math.max(1, Number(sp.get('limit') || 60)));
+    const cursor = Math.max(0, Number(sp.get('cursor') ?? sp.get('offset') ?? 0) || 0);
 
     if (q || (topic && topic !== 'all') || (region && region !== 'all') || (lang && lang !== 'all') || source || since || until || hasImage) {
       list = list.filter((a) => {
@@ -637,14 +641,67 @@ const server = http.createServer(async (req, res) => {
         if (since && (a.publishedAt || 0) < since) return false;
         if (until && (a.publishedAt || 0) > until) return false;
         if (hasImage && !a.image) return false;
-        if (q && !(`${a.title} ${a.summary} ${a.sourceName || ''}`).toLowerCase().includes(q)) return false;
+        if (q && !(`${a.title} ${a.summary || ''} ${a.sourceName || ''}`).toLowerCase().includes(q)) return false;
         return true;
       });
     }
-    if (sort === 'newest') list = [...list].sort((a, b) => (b.publishedAt || 0) - (a.publishedAt || 0));
+    if (sort === 'newest') {
+      list = [...list].sort((a, b) => {
+        const estA = Boolean(a.dateEstimated || a.dateApprox);
+        const estB = Boolean(b.dateEstimated || b.dateApprox);
+        if (estA !== estB) return estA ? 1 : -1;
+        return (b.publishedAt || 0) - (a.publishedAt || 0);
+      });
+    }
     const total = list.length;
-    const sliced = list.slice(offset, offset + limit);
-    return sendJson(res, 200, { articles: sliced, total, refreshState });
+    const sliced = list.slice(cursor, cursor + limit).map((a) => ({
+      id: a.id,
+      title: a.title,
+      summary: a.summary ?? null,
+      url: a.url,
+      image: a.image || '',
+      ...(a.videoId ? { videoId: a.videoId } : {}),
+      ...(a.isShort ? { isShort: true } : {}),
+      sourceId: a.sourceId,
+      sourceName: a.sourceName || a.source,
+      sources: a.sources,
+      topic: a.topic,
+      lang: a.lang,
+      region: a.region,
+      type: a.type,
+      platform: a.platform,
+      publishedAt: a.publishedAt,
+      ...(a.dateEstimated || a.dateApprox ? { dateEstimated: true } : {}),
+      engagement: a.engagement || 0,
+      ...(a.clusterId ? { clusterId: a.clusterId } : {}),
+      ...(a.clusterSize ? { clusterSize: a.clusterSize } : {}),
+      ...(a.isBreaking ? { isBreaking: true } : {}),
+      noiseScore: a.noiseScore || 0,
+      ...(a.noiseReason ? { noiseReason: a.noiseReason } : {}),
+    }));
+    const nextCursor = cursor + sliced.length < total ? cursor + sliced.length : null;
+    const payload = JSON.stringify({ articles: sliced, total, nextCursor, hasMore: nextCursor !== null, refreshState });
+    const etag = `W/"${crypto.createHash('sha1').update(payload).digest('hex').slice(0, 16)}"`;
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, { ETag: etag });
+      return res.end();
+    }
+    const acceptEnc = String(req.headers['accept-encoding'] || '');
+    if (acceptEnc.includes('gzip')) {
+      const gz = zlib.gzipSync(payload);
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Encoding': 'gzip',
+        ETag: etag,
+        Vary: 'Accept-Encoding',
+      });
+      return res.end(gz);
+    }
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      ETag: etag,
+    });
+    return res.end(payload);
   }
 
   if (reqUrl.pathname === '/api/refresh') {
@@ -657,8 +714,14 @@ const server = http.createServer(async (req, res) => {
   if (reqUrl.pathname === '/api/state') {
     if (req.method === 'GET') return sendJson(res, 200, readJsonSafe(DB_PATHS.profile, {}));
     if (req.method === 'POST') {
-      const body = await readBody(req);
-      if (!body || typeof body !== 'object') return sendJson(res, 400, { ok: false, error: 'Invalid JSON body' });
+      let body;
+      try {
+        body = await readBody(req, 1024 * 1024);
+      } catch (err) {
+        return sendJson(res, err.status || 400, { ok: false, error: err.message });
+      }
+      const shapeErr = validateStatePayload(body);
+      if (shapeErr) return sendJson(res, 400, { ok: false, error: shapeErr });
       const existing = readJsonSafe(DB_PATHS.profile, {});
       const merged = {
         ...existing,
@@ -679,15 +742,17 @@ const server = http.createServer(async (req, res) => {
 
   if (reqUrl.pathname === '/api/og') {
     const u = reqUrl.searchParams.get('url');
+    if (!u) return sendJson(res, 400, { error: 'Missing url' });
     if (ogCache.has(u)) return sendJson(res, 200, ogCache.get(u));
     try {
-      const r = await fetch(u, { headers: BROWSER_HEADERS, redirect: 'follow', signal: AbortSignal.timeout(7000) });
-      const html = await r.text();
-      const data = { image: extractMeta(html, 'property', 'og:image') || extractMeta(html, 'name', 'twitter:image'), finalUrl: r.url || u };
+      const { finalUrl, buffer } = await safeFetch(u, { headers: BROWSER_HEADERS, timeoutMs: 7000, maxBytes: 2 * 1024 * 1024, maxRedirects: 3 });
+      const html = buffer.toString('utf8');
+      const data = { image: extractMeta(html, 'property', 'og:image') || extractMeta(html, 'name', 'twitter:image'), finalUrl: finalUrl || u };
       ogCache.set(u, data);
       return sendJson(res, 200, data);
-    } catch {
-      return sendJson(res, 200, { image: null, finalUrl: u });
+    } catch (err) {
+      const status = err.message?.includes('Blocked') || err.message?.includes('Only http') ? 403 : 200;
+      return sendJson(res, status, { image: null, finalUrl: u, ...(status === 403 ? { error: err.message } : {}) });
     }
   }
 
@@ -715,23 +780,36 @@ const server = http.createServer(async (req, res) => {
     if (!u) return sendJson(res, 400, { error: 'Missing url' });
     if (proxyCache.has(u)) { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end(proxyCache.get(u)); }
     try {
-      const r = await fetch(u, { headers: BROWSER_HEADERS, signal: AbortSignal.timeout(9000) });
-      const text = await r.text();
+      const { res: upstream, buffer } = await safeFetch(u, { headers: BROWSER_HEADERS, timeoutMs: 8000, maxBytes: 2 * 1024 * 1024, maxRedirects: 3 });
+      const text = buffer.toString('utf8');
       proxyCache.set(u, text);
-      res.writeHead(200, { 'Content-Type': r.headers.get('content-type') || 'text/plain; charset=utf-8' });
+      res.writeHead(200, { 'Content-Type': upstream.headers.get('content-type') || 'text/plain; charset=utf-8' });
       return res.end(text);
     } catch (err) {
-      return sendJson(res, 502, { error: err.message });
+      const status = err.message?.includes('Blocked') || err.message?.includes('Only http') ? 403 : 502;
+      return sendJson(res, status, { error: err.message });
     }
   }
 
   return handleStatic(reqUrl, res);
 });
 
-const HOST = process.env.HOST || '0.0.0.0';
+const HOST = process.env.HOST || '127.0.0.1';
 server.listen(PORT, HOST, () => {
   console.log(`Pulse V4 Portfolio Server running at http://${HOST}:${PORT}`);
 });
+
+function scheduleAutoRefresh() {
+  const profile = readJsonSafe(DB_PATHS.profile, {});
+  const mins = Number(profile.settings?.autoRefreshMins ?? 15);
+  if (!Number.isFinite(mins) || mins <= 0) return;
+  const intervalMs = Math.max(60_000, mins * 60_000);
+  const timer = setInterval(() => {
+    runBackgroundRefresh().catch(() => {});
+  }, intervalMs);
+  timer.unref();
+}
+scheduleAutoRefresh();
 
 async function shutdown() {
   await flushAllWrites();

@@ -80,8 +80,9 @@ export function rankArticles(articles, { watchlist = [], searchQuery = '', clust
     const urgency = a.isBreaking ? 15 : 0;
     const noisePenalty = (a.noiseScore || 0) >= 30 ? -50 : 0;
 
-    const authorityP = Math.max(1, tierBase + consensus + bm25f * 12 + urgency + noisePenalty);
-    const ageHours = Math.max(0, (now - (a.publishedAt || now)) / 3600000);
+    const isEst = Boolean(a.dateEstimated || a.dateApprox);
+    const authorityP = Math.max(1, tierBase + consensus + bm25f * 12 + urgency + noisePenalty + (isEst ? -15 : 0));
+    const ageHours = Math.max(isEst ? 12 : 0, (now - (a.publishedAt || now)) / 3600000);
     const decayedScore = authorityP / Math.pow(ageHours + 2, 1.8);
 
     a._titleSet = doc.titleSet;

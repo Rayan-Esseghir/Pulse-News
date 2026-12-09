@@ -54,27 +54,3 @@ export function extractTrendingIntelligence(articles) {
 
   return { topWords, topHashtags };
 }
-
-export function clusterArticles(articles) {
-  const clusters = new Map();
-  const tokenized = articles.map((a) => ({
-    art: a,
-    tokens: new Set(
-      a.title.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter((w) => w.length >= 4 && !STOPWORDS.has(w))
-    ),
-  }));
-
-  for (let i = 0; i < tokenized.length; i += 1) {
-    const base = tokenized[i];
-    const related = [base.art];
-    for (let j = 0; j < tokenized.length; j += 1) {
-      if (i === j || tokenized[j].art.source === base.art.source) continue;
-      let overlap = 0;
-      base.tokens.forEach((t) => { if (tokenized[j].tokens.has(t)) overlap += 1; });
-      const union = base.tokens.size + tokenized[j].tokens.size - overlap;
-      if (union > 0 && overlap / union >= 0.35) related.push(tokenized[j].art);
-    }
-    clusters.set(base.art.id, related);
-  }
-  return clusters;
-}

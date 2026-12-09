@@ -61,6 +61,22 @@ export function cleanText(raw = '') {
   return s.replace(/\s+/g, ' ').trim();
 }
 
+export function cleanSummary(raw = '', maxLen = 220) {
+  let s = cleanText(raw);
+  if (!s) return null;
+  s = s
+    .replace(/\s*The post\b[\s\S]*?\bappeared first on\b[\s\S]*$/i, '')
+    .replace(/\s*(?:Read [Mm]ore|Continue [Rr]eading|Click to read (?:the )?full story)\.{0,3}\s*$/i, '')
+    .replace(/\]\]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!s) return null;
+  if (s.length <= maxLen) return s;
+  const cut = s.slice(0, maxLen);
+  const wordBoundary = cut.replace(/\s+\S*$/, '').trim();
+  return `${wordBoundary || cut}…`;
+}
+
 export function canonicalizeUrl(rawUrl) {
   if (!rawUrl || typeof rawUrl !== 'string') return '';
   const trimmed = decodeHtmlEntities(rawUrl.trim());
@@ -240,7 +256,7 @@ function extractImageFromBlock(block, linkUrl) {
     const url = getAttr(tag, 'url') || getAttr(tag, 'href');
     const type = getAttr(tag, 'type').toLowerCase();
     const medium = getAttr(tag, 'medium').toLowerCase();
-    if (url && (!type || type.startsWith('image/') || medium === 'image')) {
+    if (url && medium !== 'video' && medium !== 'audio' && (!type || type.startsWith('image/'))) {
       const clean = sanitizeImageUrl(url);
       if (clean) return clean;
     }
@@ -293,7 +309,7 @@ export function parseFeedXml(xmlText, source) {
     const canonicalUrl = canonicalizeUrl(rawLink);
     if (!canonicalUrl) continue; // Never store url "#" or invalid URLs
 
-    // Google News: extract real publisher from <source> and strip " - Publisher"
+    // Google News: extract real publisher from <source> or " - Source" suffix, keep headline only
     let publisher = source.name;
     if (isGoogleNews) {
       const srcTag = cleanText(getTagContent(block, ['source']));
@@ -303,33 +319,33 @@ export function parseFeedXml(xmlText, source) {
         if (rawTitle.endsWith(suffix)) {
           rawTitle = rawTitle.slice(0, -suffix.length).trim();
         }
+      } else {
+        const dashIdx = rawTitle.lastIndexOf(' - ');
+        if (dashIdx > 0) {
+          publisher = rawTitle.slice(dashIdx + 3).trim() || publisher;
+          rawTitle = rawTitle.slice(0, dashIdx).trim();
+        }
       }
     }
 
     // Summary & content:encoded
     const contentEncoded = getTagContent(block, ['content:encoded', 'content']);
     const descRaw = getTagContent(block, ['description', 'summary', 'media:description']);
-    let summary = isGoogleNews ? '' : cleanText(descRaw);
-    if (!summary || /^click to read the full story/i.test(summary)) {
-      const fromContent = cleanText(contentEncoded);
-      summary = fromContent.slice(0, 320);
-    } else {
-      summary = summary.slice(0, 320);
-    }
+    const summary = isGoogleNews ? null : (cleanSummary(descRaw) || cleanSummary(contentEncoded));
 
-    // Dates: never substitute Date.now() for missing/invalid dates; mark approx
+    // Dates: use fetch time with dateEstimated: true for missing or future dates
     const rawDate = cleanText(getTagContent(block, ['pubDate', 'published', 'updated', 'dc:date', 'date']));
     let publishedAt = Date.parse(rawDate);
-    let dateApprox = false;
-    if (!Number.isFinite(publishedAt) || publishedAt <= 0) {
+    let dateEstimated = false;
+    if (!Number.isFinite(publishedAt) || publishedAt <= 0 || publishedAt > now) {
       publishedAt = now;
-      dateApprox = true;
-    } else if (publishedAt > now) {
-      publishedAt = now;
+      dateEstimated = true;
     }
 
     const image = extractImageFromBlock(block, canonicalUrl);
-    const lang = detectLanguage(`${rawTitle} ${summary}`, source.lang || 'en');
+    const videoId = extractYouTubeId(canonicalUrl) || undefined;
+    const isShort = /youtube\.com\/shorts\//i.test(canonicalUrl);
+    const lang = detectLanguage(`${rawTitle} ${summary || ''}`, source.lang || 'en');
     const id = makeArticleId(canonicalUrl);
 
     items.push({
@@ -338,6 +354,8 @@ export function parseFeedXml(xmlText, source) {
       summary,
       url: canonicalUrl,
       image,
+      ...(videoId ? { videoId } : {}),
+      ...(isShort ? { isShort: true } : {}),
       sourceId: source.id,
       sourceName: publisher,
       sources: [publisher],
@@ -345,9 +363,10 @@ export function parseFeedXml(xmlText, source) {
       lang,
       region: source.region || 'GLOBAL',
       type: source.type || 'news',
-      platform: source.platform || 'rss',
+      platform: source.platform || (videoId ? 'youtube' : 'rss'),
       publishedAt,
-      dateApprox,
+      dateEstimated,
+      dateApprox: dateEstimated,
       firstSeenAt: now,
       engagement: 0,
       clusterId: id,

@@ -31,14 +31,23 @@ export function createCard(art, { clusterSize, isWatchlist, showThumbnails, auto
     img.alt = '';
     img.loading = 'lazy';
     img.onerror = () => {
-      media.innerHTML = `<div class="card-fallback-tile" style="background:hsl(${(art.topic || 'news').length * 37 % 360}, 45%, 35%)">${esc((art.sourceName || art.source || '?')[0].toUpperCase())}</div>`;
+      const tile = document.createElement('div');
+      tile.className = 'card-fallback-tile';
+      tile.style.background = `hsl(${((art.topic || 'news').length * 37) % 360}, 45%, 35%)`;
+      tile.textContent = (art.sourceName || art.source || '?')[0].toUpperCase();
+      media.innerHTML = '';
+      media.appendChild(tile);
     };
     media.appendChild(img);
     card.appendChild(media);
   } else if (showThumbnails) {
     const media = document.createElement('div');
     media.className = 'card-media';
-    media.innerHTML = `<div class="card-fallback-tile" style="background:hsl(${(art.topic || 'news').length * 37 % 360}, 45%, 35%)">${esc((art.sourceName || art.source || '?')[0].toUpperCase())}</div>`;
+    const tile = document.createElement('div');
+    tile.className = 'card-fallback-tile';
+    tile.style.background = `hsl(${((art.topic || 'news').length * 37) % 360}, 45%, 35%)`;
+    tile.textContent = (art.sourceName || art.source || '?')[0].toUpperCase();
+    media.appendChild(tile);
     card.appendChild(media);
   }
 
@@ -49,13 +58,13 @@ export function createCard(art, { clusterSize, isWatchlist, showThumbnails, auto
   body.innerHTML = `
     <div class="card-meta">
       <strong>${esc(sourceLabel)}</strong>
-      <span>${esc(badge)} · ${relTime(art.publishedAt)}${art.dateApprox ? ' ~' : ''}</span>
+      <span>${esc(badge)} · ${relTime(art.publishedAt)}${art.dateEstimated || art.dateApprox ? ' ~' : ''}</span>
     </div>
     <h2 class="card-title" dir="auto">${esc(art.title)}</h2>
     <p class="card-summary" dir="auto">${esc(art.summary)}</p>
     <div class="card-footer">
       <span>${clusterSize > 1 ? `🌐 Covered by ${clusterSize} sources` : ''}${art._isImportant ? ' ⭐ Important' : ''}</span>
-      <span>${art.engagement ? `🔥 ${art.engagement} ` : ''}${art._rankBreakdown ? `<span title="BM25F: ${art._rankBreakdown.bm25f} | Authority P: ${art._rankBreakdown.authorityP} | Age: ${art._rankBreakdown.ageHours}h | Diversity: ${art._rankBreakdown.diversityAdj} = ${art._rankBreakdown.finalScore}" style="cursor:help;">ⓘ</span>` : ''}</span>
+      <span>${art.engagement ? `🔥 ${art.engagement} ` : ''}${art._rankBreakdown ? `<span class="cursor-help" title="BM25F: ${art._rankBreakdown.bm25f} | Authority P: ${art._rankBreakdown.authorityP} | Age: ${art._rankBreakdown.ageHours}h | Diversity: ${art._rankBreakdown.diversityAdj} = ${art._rankBreakdown.finalScore}">ⓘ</span>` : ''}</span>
     </div>
   `;
   card.addEventListener('click', () => onOpen(art));
@@ -66,7 +75,7 @@ export function createCard(art, { clusterSize, isWatchlist, showThumbnails, auto
 export function renderTrendsView(container, { intel, googleTrends, geo, onGeoChange, onSelectTerm }) {
   container.innerHTML = `
     <div class="panel-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div class="flex-between mb-sm">
         <strong>📈 Google Trends Live Board</strong>
         <select id="gtGeoSelect" class="select">
           <option value="DZ" ${geo === 'DZ' ? 'selected' : ''}>🇩🇿 Algeria</option>
@@ -77,13 +86,13 @@ export function renderTrendsView(container, { intel, googleTrends, geo, onGeoCha
           <option value="MA" ${geo === 'MA' ? 'selected' : ''}>🇲🇦 Morocco</option>
         </select>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;">
-        ${googleTrends.map((t) => `<a href="${esc(t.url)}" target="_blank" class="trend-pill" style="text-decoration:none;">🔥 ${esc(t.title)} (${esc(t.traffic)})</a>`).join('') || 'Loading Google Trends...'}
+      <div class="flex-row-md">
+        ${googleTrends.map((t) => `<a href="${esc(t.url)}" target="_blank" rel="noopener noreferrer" class="trend-pill no-underline">🔥 ${esc(t.title)} (${esc(t.traffic)})</a>`).join('') || 'Loading Google Trends...'}
       </div>
     </div>
     <div class="panel-card">
       <strong>#️⃣ Live Trending Hashtags & Words</strong>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+      <div class="flex-row-md mt-sm">
         ${[...intel.topHashtags, ...intel.topWords].map((w) => `<button class="trend-pill" data-term="${esc(w.label)}">${esc(w.label)} (${w.count})</button>`).join('')}
       </div>
     </div>
@@ -95,18 +104,18 @@ export function renderTrendsView(container, { intel, googleTrends, geo, onGeoCha
 export function renderSocialHeader(container, { activePlatform, onPlatform, onQuickAdd }) {
   const plats = ['all', 'instagram', 'x', 'reddit', 'bluesky', 'mastodon', 'telegram', 'youtube'];
   container.innerHTML = `
-    <div class="panel-card" style="display:flex;flex-direction:column;gap:10px;">
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+    <div class="panel-card flex-col-md">
+      <div class="flex-row-sm">
         ${plats.map((p) => `<button class="btn btn-sm ${activePlatform === p ? 'btn-primary' : ''}" data-plat="${p}">${p.toUpperCase()}</button>`).join('')}
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <div class="flex-row-md">
         <select id="quickSocType" class="select">
           <option value="telegram">Telegram @channel</option>
           <option value="reddit">Subreddit (r/name)</option>
           <option value="youtube">YouTube Channel ID</option>
           <option value="rss">Instagram / X RSS Bridge URL</option>
         </select>
-        <input id="quickSocVal" class="input" style="flex:1;" placeholder="e.g. AJA_Egypt or r/webdev or RSS URL..." />
+        <input id="quickSocVal" class="input flex-1" placeholder="e.g. AJA_Egypt or r/webdev or RSS URL..." />
         <button id="quickSocBtn" class="btn btn-primary btn-sm" type="button">+ Track</button>
       </div>
     </div>
@@ -122,14 +131,13 @@ export function renderSocialHeader(container, { activePlatform, onPlatform, onQu
 export function renderSettingsView(container, { sources, profile, onSaveProfile, onAddSource, onToggleSource, onTestSource, onDeleteSource, onExportOpml }) {
   container.innerHTML = `
     <div class="panel-card">
-      <h3 style="margin-top:0;">⚙️ Control Center</h3>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
-        <label>Watchlist (comma-separated)<input id="setWatch" class="input" style="width:100%;" value="${esc((profile.watchlist || []).join(', '))}" /></label>
-        <label>Muted Words (comma-separated)<input id="setMute" class="input" style="width:100%;" value="${esc((profile.mutedWords || []).join(', '))}" /></label>
+      <h3 class="mt-0">⚙️ Control Center</h3>
+      <div class="settings-grid">
+        <label>Watchlist (comma-separated)<input id="setWatch" class="input w-full" value="${esc((profile.watchlist || []).join(', '))}" /></label>
+        <label>Muted Words (comma-separated)<input id="setMute" class="input w-full" value="${esc((profile.mutedWords || []).join(', '))}" /></label>
       </div>
-      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+      <div class="mt-sm flex-row-md">
         <button id="saveSetBtn" class="btn btn-primary btn-sm">Save Intelligence Rules</button>
-        <button id="expOpmlBtn" class="btn btn-sm">Export OPML</button>
         <button id="expOpmlBtn" class="btn btn-sm">Export OPML</button>
         <button id="impOpmlBtn" class="btn btn-sm">Import OPML</button>
         <input id="impOpmlFile" type="file" accept=".opml,.xml" class="hidden" />
@@ -137,18 +145,18 @@ export function renderSettingsView(container, { sources, profile, onSaveProfile,
       </div>
     </div>
     <div class="panel-card">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
-        <h3 style="margin:0;">📡 Sources & Health Diagnostics (${sources.length})</h3>
-        <input id="sourceSearchInput" class="input" type="search" placeholder="Filter sources..." style="max-width:240px;" />
+      <div class="flex-between mb-sm">
+        <h3 class="m-0">📡 Sources & Health Diagnostics (${sources.length})</h3>
+        <input id="sourceSearchInput" class="input source-filter-input" type="search" placeholder="Filter sources..." />
       </div>
-      <div id="sourcesListContainer" style="max-height:420px;overflow-y:auto;">
+      <div id="sourcesListContainer" class="sources-list-scroll">
         ${sources.map((s) => `
-          <div class="source-row" data-name="${esc((s.name + ' ' + s.topic).toLowerCase())}" style="display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border-color);font-size:0.82rem;">
+          <div class="source-row" data-name="${esc((s.name + ' ' + s.topic).toLowerCase())}">
             <div>
-              <span class="health-dot ${s.health?.status === 'error' ? 'health-err' : 'health-ok'}"></span>
-              <strong>${esc(s.name)}</strong> <span style="color:var(--text-muted);">(${esc(s.topic)} · ${s.health?.latencyMs ?? '-'}ms)</span>
+              <span class="health-dot ${s.health?.status === 'error' || s.health?.status === 'degraded' || s.health?.status === 'dead' ? 'health-err' : 'health-ok'}"></span>
+              <strong>${esc(s.name)}</strong> <span class="text-muted">(${esc(s.topic)} · ${s.health?.latencyMs ?? '-'}ms)</span>
             </div>
-            <div style="display:flex;gap:6px;">
+            <div class="flex-row-sm">
               <button class="btn btn-sm" data-test="${s.id}">Test</button>
               <button class="btn btn-sm" data-toggle="${s.id}">${s.enabled === false ? 'Enable' : 'Disable'}</button>
               <button class="btn btn-sm" data-del="${s.id}">✕</button>
@@ -183,8 +191,24 @@ export function renderAnalytics(container, articles) {
   const counts = {};
   articles.forEach((a) => { counts[a.topic] = (counts[a.topic] || 0) + 1; });
   const max = Math.max(1, ...Object.values(counts));
-  container.innerHTML = TOPICS.map((t) => {
+  container.innerHTML = '';
+  TOPICS.forEach((t) => {
     const c = counts[t.id] || 0;
-    return `<div class="bar-chart-row"><span style="width:140px;">${t.label}</span><div class="bar-track"><div class="bar-fill" style="width:${(c / max) * 100}%;background:${t.color};"></div></div><span>${c}</span></div>`;
-  }).join('');
+    const row = document.createElement('div');
+    row.className = 'bar-chart-row';
+    const label = document.createElement('span');
+    label.className = 'bar-label';
+    label.textContent = t.label;
+    const track = document.createElement('div');
+    track.className = 'bar-track';
+    const fill = document.createElement('div');
+    fill.className = 'bar-fill';
+    fill.style.width = `${(c / max) * 100}%`;
+    fill.style.background = t.color;
+    track.appendChild(fill);
+    const countEl = document.createElement('span');
+    countEl.textContent = String(c);
+    row.append(label, track, countEl);
+    container.appendChild(row);
+  });
 }

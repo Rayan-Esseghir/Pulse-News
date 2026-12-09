@@ -4,7 +4,7 @@
 
 import { TOPICS } from './feeds.js';
 import { loadProfile, saveProfile, exportOpml, parseOpml } from './storage.js';
-import { extractTrendingIntelligence, clusterArticles } from './trends.js';
+import { extractTrendingIntelligence } from './trends.js';
 import { SMART_VIEWS, applyFiltersAndSort } from './filters.js';
 import { fetchFullArticle, translateTextApi } from './reader.js';
 import { createCard, renderTrendsView, renderSocialHeader, renderSettingsView, renderAnalytics, esc } from './ui.js';
@@ -17,7 +17,9 @@ const state = {
   googleTrends: [],
   geo: 'DZ',
   profile: null,
-  clusters: new Map(),
+  nextCursor: null,
+  hasMore: false,
+  totalArticles: 0,
   topic: 'all',
   region: 'all',
   lang: 'all',
@@ -213,7 +215,7 @@ function bindEvents() {
     if (!state.activeArticle) return;
     const t = await translateTextApi(els.modalBody.innerText, 'ar');
     els.modalBody.dir = 'rtl';
-    els.modalBody.innerHTML = `<p style="white-space:pre-line;">${esc(t)}</p>`;
+    els.modalBody.innerHTML = `<p class="pre-line">${esc(t)}</p>`;
   });
   document.getElementById('modalBookmarkBtn').addEventListener('click', () => {
     if (!state.activeArticle) return;
@@ -252,11 +254,15 @@ async function loadSources() {
   state.sources = await res.json();
 }
 
-async function loadArticles() {
-  const res = await fetch('/api/articles');
+async function loadArticles(append = false) {
+  const cursorParam = append && state.nextCursor !== null ? `&cursor=${state.nextCursor}` : '';
+  const res = await fetch(`/api/articles?limit=60${cursorParam}`);
   const data = await res.json();
-  state.articles = data.articles || [];
-  state.clusters = clusterArticles(state.articles);
+  const incoming = data.articles || [];
+  state.articles = append ? [...state.articles, ...incoming] : incoming;
+  state.nextCursor = data.nextCursor ?? null;
+  state.hasMore = Boolean(data.hasMore);
+  state.totalArticles = data.total ?? state.articles.length;
 }
 
 async function loadSocial() {
@@ -272,7 +278,7 @@ async function loadGoogleTrends(geo) {
 }
 
 function renderSmartViews() {
-  els.smartViewsList.innerHTML = SMART_VIEWS.map((v) => `<button class="btn btn-sm" style="justify-content:flex-start;" data-sv="${v.id}">${v.name}</button>`).join('');
+  els.smartViewsList.innerHTML = SMART_VIEWS.map((v) => `<button class="btn btn-sm smart-view-btn" data-sv="${v.id}">${v.name}</button>`).join('');
   els.smartViewsList.querySelectorAll('[data-sv]').forEach((b) => {
     b.addEventListener('click', () => {
       const sv = SMART_VIEWS.find((x) => x.id === b.dataset.sv);
@@ -293,9 +299,9 @@ function openReader(art) {
   els.modalOpenLink.href = art.url;
   els.modalBody.dir = art.lang === 'ar' ? 'rtl' : 'ltr';
   els.modalBody.innerHTML = `
-    ${art.videoId ? `<iframe style="width:100%;aspect-ratio:16/9;border:none;border-radius:8px;" src="https://www.youtube-nocookie.com/embed/${art.videoId}" allowfullscreen></iframe>` : ''}
-    <h2 style="margin:0;">${esc(art.title)}</h2>
-    <p style="line-height:1.7;">${esc(art.summary)}</p>
+    ${art.videoId ? `<iframe class="reader-video-frame" src="https://www.youtube-nocookie.com/embed/${art.videoId}" allowfullscreen></iframe>` : ''}
+    <h2 class="m-0">${esc(art.title)}</h2>
+    <p class="leading-relaxed">${esc(art.summary || '')}</p>
   `;
   els.readerModal.classList.remove('hidden');
 }
@@ -377,27 +383,44 @@ function renderAll() {
       },
     });
   } else if (state.view === 'topics') {
-    els.subViewContainer.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">${TOPICS.map((t) => `<button class="trend-pill ${state.topic === t.id ? 'active' : ''}" data-tp="${t.id}">${t.label}</button>`).join('')}</div>`;
+    els.subViewContainer.innerHTML = `<div class="flex-row-sm mb-md">${TOPICS.map((t) => `<button class="trend-pill ${state.topic === t.id ? 'active' : ''}" data-tp="${t.id}">${t.label}</button>`).join('')}</div>`;
     els.subViewContainer.querySelectorAll('[data-tp]').forEach((b) => b.addEventListener('click', () => { state.topic = b.dataset.tp; renderAll(); }));
   }
 
   const pool = state.view === 'social' ? combined.filter((a) => a.platform !== 'news') : state.view === 'saved' ? state.profile.bookmarks : combined;
-  const filtered = applyFiltersAndSort(pool, state, state.profile, state.clusters);
+  const filtered = applyFiltersAndSort(pool, state, state.profile, null);
   renderHiddenNoisyButton(filtered._hiddenNoisy || []);
   renderActiveFiltersBar();
   els.feedContainer.innerHTML = '';
   const watch = (state.profile.watchlist || []).map((w) => w.toLowerCase());
 
   filtered.slice(0, 120).forEach((art) => {
-    const isWatchlist = watch.some((w) => `${art.title} ${art.summary}`.toLowerCase().includes(w));
+    const isWatchlist = watch.some((w) => `${art.title} ${art.summary || ''}`.toLowerCase().includes(w));
     els.feedContainer.appendChild(createCard(art, {
-      clusterSize: state.clusters.get(art.id)?.length || 1,
+      clusterSize: art.clusterSize || 1,
       isWatchlist,
       showThumbnails: state.profile.settings?.showThumbnails !== false,
       autoRtl: state.profile.settings?.autoRtl !== false,
       onOpen: openReader,
     }));
   });
+
+  let loadMoreWrap = document.getElementById('loadMoreWrap');
+  if (!loadMoreWrap) {
+    loadMoreWrap = document.createElement('div');
+    loadMoreWrap.id = 'loadMoreWrap';
+    loadMoreWrap.className = 'load-more-wrap';
+    els.feedContainer.parentNode.appendChild(loadMoreWrap);
+  }
+  if (state.hasMore && state.view !== 'saved') {
+    loadMoreWrap.innerHTML = `<button id="loadMoreBtn" class="btn btn-primary" type="button">Load More (${state.articles.length}/${state.totalArticles})</button>`;
+    loadMoreWrap.querySelector('#loadMoreBtn').addEventListener('click', async () => {
+      await loadArticles(true);
+      renderAll();
+    });
+  } else {
+    loadMoreWrap.innerHTML = '';
+  }
 }
 
 function renderHiddenNoisyButton(hiddenNoisy) {
@@ -411,10 +434,10 @@ function renderHiddenNoisyButton(hiddenNoisy) {
   btn.textContent = `Hidden: ${hiddenNoisy.length} noisy`;
   btn.onclick = () => {
     const body = hiddenNoisy.slice(0, 30).map((a) => `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border-color);">
+      <div class="noisy-row">
         <div>
-          <div style="font-weight:600;font-size:0.86rem;" dir="auto">${esc(a.title)}</div>
-          <div style="font-size:0.75rem;color:var(--text-muted);">${esc(a.sourceName || a.source)} · ${esc(a.noiseReason || 'Low signal')}</div>
+          <div class="noisy-title" dir="auto">${esc(a.title)}</div>
+          <div class="text-xs-muted">${esc(a.sourceName || a.source)} · ${esc(a.noiseReason || 'Low signal')}</div>
         </div>
         <button class="btn btn-sm" data-allow-noise="${a.id}">Allow Anyway</button>
       </div>
