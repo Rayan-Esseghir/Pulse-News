@@ -12,17 +12,16 @@ const DEFAULT_PROFILE = {
   watchlist: ['Algeria', 'AI', 'GPT', 'Cybersecurity', 'Champions League'],
   savedViews: [],
   settings: {
-    theme: 'obsidian',
-    accent: '#3b82f6',
-    layout: 'grid',
-    fontPair: 'sans',
-    fontSize: 15,
-    density: 'cozy',
+    theme: 'auto',
+    layout: 'frontpage',
+    fontPair: 'serif',
+    fontSize: 'md',
     showThumbnails: true,
     autoRtl: true,
     translateTarget: 'off',
     autoRefreshMins: 15,
   },
+  lastVisitAt: null,
 };
 
 let profileCache = null;

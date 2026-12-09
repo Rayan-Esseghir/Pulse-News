@@ -1,168 +1,152 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="obsidian">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pulse V4 — Personal News, Social Pulse & Live Trends Intelligence</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <title>Pulse — Personal News &amp; Longform Reader</title>
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="css/fonts.css" />
   <link rel="stylesheet" href="css/tokens.css" />
-  <link rel="stylesheet" href="css/themes.css" />
-  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/components.css" />
 </head>
 <body>
-  <div id="contextBar" class="context-bar hidden" aria-label="Context bar">
-    <div class="context-bar-inner">
-      <div class="context-group">
-        <span id="ctxAlgiersClock" class="context-item">🇩🇿 Algiers --:--</span>
-        <span id="ctxAlgiersWeather" class="context-item">☀️ --°C</span>
-      </div>
-      <div class="context-group">
-        <span id="ctxEurDzd" class="context-item">EUR/DZD --</span>
-        <span id="ctxUsdDzd" class="context-item">USD/DZD --</span>
-        <button id="ctxCloseBtn" class="btn btn-sm" type="button" title="Hide context bar" aria-label="Hide context bar">✕</button>
-      </div>
-    </div>
+  <div id="readingProgressTrack" class="reading-progress-track hidden" aria-hidden="true">
+    <div id="readingProgressFill" class="reading-progress-fill"></div>
   </div>
+
   <header class="site-header">
     <div class="header-inner">
-      <div class="header-top">
-        <div class="brand">
-          <span class="brand-mark">◆</span>
-          <div>
-            <h1 class="brand-title">Pulse <span class="brand-version">V4</span></h1>
-          </div>
-        </div>
-        <div class="flex-row">
-          <span id="refreshCountdown" class="text-xs-muted"></span>
-          <button id="contextBarToggleBtn" class="btn btn-sm" type="button" title="Toggle Algiers Context Bar">🇩🇿</button>
-          <button id="cmdPaletteBtn" class="btn btn-sm" type="button" title="Command Palette (Ctrl+K)">⌘K</button>
-          <select id="layoutSelect" class="select" aria-label="Layout">
-            <option value="grid">⊞ Magazine Grid</option>
-            <option value="list">☰ Compact List</option>
-            <option value="masonry">🧱 Masonry Visual</option>
-            <option value="newspaper">📰 3-Col Newspaper</option>
-          </select>
-          <select id="themeSelect" class="select" aria-label="Theme">
-            <option value="obsidian">🌑 Obsidian Dark</option>
-            <option value="light">☀️ Editorial Light</option>
-            <option value="sepia">📜 Warm Sepia</option>
-            <option value="oled">🖤 Midnight OLED</option>
-            <option value="terminal">💚 Emerald Terminal</option>
-          </select>
-          <button id="refreshBtn" class="btn btn-primary" type="button">↻ Refresh</button>
-        </div>
+      <div class="header-brand-group">
+        <a href="#today" class="brand-wordmark">Pulse</a>
+        <time id="headerDate" class="header-date"></time>
       </div>
 
-      <div class="header-controls">
-        <input id="searchInput" class="input search-input-main" type="search" placeholder='Boolean search: "AI" -crypto source:bbc lang:ar ...' />
-        <div class="flex-row-sm">
-          <select id="regionFilter" class="select">
-            <option value="all">🌍 All Regions</option>
-            <option value="DZ">🇩🇿 Algeria</option>
-            <option value="MENA">🌙 MENA</option>
-            <option value="GLOBAL">🌐 Global</option>
-            <option value="US">🇺🇸 US</option>
-            <option value="UK">🇬🇧 UK</option>
-          </select>
-          <select id="langFilter" class="select">
-            <option value="all">All Languages</option>
-            <option value="ar">العربية</option>
-            <option value="en">English</option>
-            <option value="fr">Français</option>
-          </select>
-          <select id="timeFilter" class="select">
-            <option value="all">All Time</option>
-            <option value="1h">Last 1h</option>
-            <option value="6h">Last 6h</option>
-            <option value="24h">Today 24h</option>
-            <option value="3d">3 Days</option>
-            <option value="7d">7 Days</option>
-          </select>
-          <select id="sortSelect" class="select">
-            <option value="trending">✨ Smart Trending</option>
-            <option value="newest">🕒 Newest First</option>
-            <option value="clustered">🌐 Most Covered</option>
-            <option value="engagement">🔥 Highest Engagement</option>
-            <option value="az">🔤 Source A–Z</option>
-          </select>
-          <button id="cleanFeedBtn" class="btn btn-sm btn-primary" type="button" aria-pressed="true" title="Hide Memes & Clickbait">🛡️ Clean Feed</button>
-          <button id="hiddenNoisyBtn" class="btn btn-sm hidden" type="button" title="Review hidden noisy items">Hidden: 0</button>
+      <div class="header-actions">
+        <div class="search-wrap">
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="searchInput" class="search-input" type="search" placeholder="Search stories, source:bbc, lang:ar..." aria-label="Search stories" />
+        </div>
+
+        <select id="langFilter" class="select" aria-label="Language">
+          <option value="all">All Languages</option>
+          <option value="ar">العربية</option>
+          <option value="en">English</option>
+          <option value="fr">Français</option>
+        </select>
+
+        <div class="settings-anchor">
+          <button id="settingsToggleBtn" class="btn btn-icon" type="button" aria-expanded="false" aria-controls="settingsPopover" aria-label="Edition settings" title="Edition settings">
+            <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+          </button>
+
+          <div id="settingsPopover" class="settings-popover hidden" role="dialog" aria-label="Edition settings">
+            <div class="popover-field">
+              <label class="popover-label" for="layoutSelect">Layout</label>
+              <select id="layoutSelect" class="select">
+                <option value="frontpage">Front page</option>
+                <option value="list">Compact list</option>
+              </select>
+            </div>
+
+            <div class="popover-field">
+              <label class="popover-label" for="themeSelect">Theme</label>
+              <select id="themeSelect" class="select">
+                <option value="auto">System Default</option>
+                <option value="paper">Paper</option>
+                <option value="dark">Dark</option>
+                <option value="sepia">Sepia</option>
+              </select>
+            </div>
+
+            <div class="popover-field">
+              <label class="popover-label" for="regionFilter">Region</label>
+              <select id="regionFilter" class="select">
+                <option value="all">All Regions</option>
+                <option value="DZ">Algeria</option>
+                <option value="MENA">MENA</option>
+                <option value="GLOBAL">Global</option>
+                <option value="US">United States</option>
+                <option value="UK">United Kingdom</option>
+              </select>
+            </div>
+
+            <div class="popover-field">
+              <label class="popover-label" for="timeFilter">Time</label>
+              <select id="timeFilter" class="select">
+                <option value="all">All Time</option>
+                <option value="1h">Last 1 hour</option>
+                <option value="6h">Last 6 hours</option>
+                <option value="24h">Last 24 hours</option>
+                <option value="3d">Last 3 days</option>
+                <option value="7d">Last 7 days</option>
+              </select>
+            </div>
+
+            <div class="popover-field">
+              <label class="popover-label" for="sortSelect">Sort</label>
+              <select id="sortSelect" class="select">
+                <option value="trending">Top Stories</option>
+                <option value="newest">Newest First</option>
+                <option value="clustered">Most Covered</option>
+                <option value="engagement">Most Discussed</option>
+                <option value="az">Source A-Z</option>
+              </select>
+            </div>
+
+            <hr class="popover-divider" />
+
+            <div class="popover-actions">
+              <button id="cleanFeedBtn" class="btn btn-sm btn-accent" type="button" aria-pressed="true">Clean Feed: On</button>
+              <button id="hiddenNoisyBtn" class="btn btn-sm hidden" type="button">Hidden: 0</button>
+              <button id="refreshBtn" class="btn btn-sm" type="button">
+                <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                <span>Refresh</span>
+              </button>
+            </div>
+
+            <hr class="popover-divider" />
+
+            <div class="popover-actions">
+              <a href="#trends" class="btn btn-sm" data-nav-close>Trends</a>
+              <a href="#social" class="btn btn-sm" data-nav-close>Social</a>
+              <a href="#settings" class="btn btn-sm" data-nav-close>Sources &amp; Rules</a>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   </header>
 
-  <div class="app-shell">
-    <aside class="sidebar">
-      <nav id="mainNav" class="flex-col-xs">
-        <a href="#today" class="nav-item active" data-view="today"><span>📰 Today's Feed</span></a>
-        <a href="#trends" class="nav-item" data-view="trends"><span>🔥 Trends & Radar</span></a>
-        <a href="#social" class="nav-item" data-view="social"><span>⚡ Social Pulse</span></a>
-        <a href="#topics" class="nav-item" data-view="topics"><span>🧭 16 Topics</span></a>
-        <a href="#saved" class="nav-item" data-view="saved"><span>🔖 Bookmarks</span><span id="savedCount">0</span></a>
-        <a href="#settings" class="nav-item" data-view="settings"><span>⚙️ Control Center</span></a>
-      </nav>
+  <nav class="section-bar-wrap" aria-label="Sections">
+    <div id="sectionBar" class="section-bar">
+      <button class="section-tab active" type="button" data-section="today">Front Page</button>
+      <button class="section-tab" type="button" data-topic="algeria">Algeria</button>
+      <button class="section-tab" type="button" data-topic="world">World</button>
+      <button class="section-tab" type="button" data-topic="tech">Tech</button>
+      <button class="section-tab" type="button" data-topic="ai">AI</button>
+      <button class="section-tab" type="button" data-topic="finance">Business</button>
+      <button class="section-tab" type="button" data-topic="sports">Sports</button>
+      <button class="section-tab" type="button" data-topic="science">Science</button>
+      <button class="section-tab" type="button" data-section="saved">Saved <span id="savedCount" class="section-count">0</span></button>
 
-      <div class="panel-card smart-views-card">
-        <div class="smart-views-heading">SMART VIEWS</div>
-        <div id="smartViewsList" class="flex-col-xs"></div>
-      </div>
-
-      <button id="analyticsBtn" class="btn btn-sm" type="button">📊 Stats & Insights</button>
-    </aside>
-
-    <main id="mainContent" class="min-w-0">
-      <div id="trendsTicker" class="trends-ticker"></div>
-      <div id="activeFiltersBar" class="status-banner hidden active-filters-bar"></div>
-      <div id="subViewContainer"></div>
-      <section id="feedContainer" class="feed-grid"></section>
-    </main>
-  </div>
-
-  <!-- Reader Modal -->
-  <div id="readerModal" class="modal-backdrop hidden">
-    <div class="modal-card">
-      <div class="modal-header">
-        <div id="modalMeta" class="text-sm-muted"></div>
-        <div class="flex-row-sm">
-          <button id="modalReadFullBtn" class="btn btn-sm" type="button">📖 Full Article</button>
-          <button id="modalTranslateBtn" class="btn btn-sm" type="button">🌐 Translate</button>
-          <button id="closeReaderBtn" class="btn btn-sm" type="button">✕</button>
-        </div>
-      </div>
-      <div id="modalBody" class="modal-body"></div>
-      <div class="modal-footer">
-        <button id="modalBookmarkBtn" class="btn btn-sm" type="button">🔖 Bookmark</button>
-        <a id="modalOpenLink" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener noreferrer">Open Original ↗</a>
+      <div class="more-topics-wrap">
+        <button id="moreTopicsBtn" class="section-tab" type="button" aria-expanded="false" aria-controls="moreTopicsMenu">
+          <span>More</span>
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div id="moreTopicsMenu" class="more-topics-menu hidden" role="menu"></div>
       </div>
     </div>
-  </div>
+  </nav>
 
-  <!-- Command Palette (Ctrl+K) -->
-  <div id="cmdModal" class="modal-backdrop hidden">
-    <div class="modal-card modal-card-sm">
-      <div class="modal-header">
-        <input id="cmdInput" class="input w-full" placeholder="Jump to topic, view, or action..." />
-      </div>
-      <div id="cmdResults" class="modal-body cmd-results-list"></div>
-    </div>
-  </div>
-
-  <!-- Analytics Drawer Modal -->
-  <div id="analyticsModal" class="modal-backdrop hidden">
-    <div class="modal-card modal-card-md">
-      <div class="modal-header">
-        <strong>📊 Stats & Insights</strong>
-        <button id="closeAnalyticsBtn" class="btn btn-sm" type="button">✕</button>
-      </div>
-      <div id="analyticsBody" class="modal-body"></div>
-    </div>
-  </div>
+  <main id="mainContent" class="app-shell">
+    <div id="activeFiltersBar" class="active-filters-bar hidden"></div>
+    <div id="subViewContainer"></div>
+    <section id="feedContainer"></section>
+    <section id="readerContainer" class="hidden"></section>
+  </main>
 
   <script type="module" src="js/app.js"></script>
 </body>

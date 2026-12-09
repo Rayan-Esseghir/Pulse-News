@@ -11,6 +11,7 @@ import {
   sanitizeImageUrl,
 } from '../server/parser.js';
 import { clusterArticlesServer } from '../server/intelligence.js';
+import { extractArticleContent, sanitizeArticleHtml } from '../server/extractor.js';
 import { matchesBooleanQuery } from '../public/js/filters.js';
 
 describe('URL Canonicalization & ID Stability', () => {
@@ -165,5 +166,39 @@ describe('Clustering & Boolean Search', () => {
     const art = { id: '1', title: 'AI in Algeria', summary: 'Tech news', sourceName: 'TSA', topic: 'ai', lang: 'en', region: 'DZ', image: 'x' };
     assert.equal(matchesBooleanQuery(art, '"AI" -crypto source:tsa lang:en has:image'), true);
     assert.equal(matchesBooleanQuery(art, '-algeria'), false);
+  });
+});
+
+describe('Safe /api/read Extraction & Sanitization', () => {
+  it('prioritizes article/main, preserves headings/lists/images, and strips nav/share/scripts', () => {
+    const html = `
+      <html><body>
+        <nav><p>Navigation links that should be stripped from the output completely.</p></nav>
+        <article>
+          <h2>Main Story Heading</h2>
+          <p>This is a substantial first paragraph of the article with enough text density to be preserved cleanly.</p>
+          <div class="share-buttons"><p>Share this on Twitter and Facebook right now!</p></div>
+          <ul><li>First key point in the article summary list</li><li>Second key point in the article summary list</li></ul>
+          <figure><img src="https://example.com/photo.jpg" alt="Photo" /></figure>
+          <script>alert('xss')</script>
+        </article>
+      </body></html>
+    `;
+    const res = extractArticleContent(html, 'https://example.com/post');
+    assert.ok(res.contentHtml.includes('<h2>Main Story Heading</h2>'));
+    assert.ok(res.contentHtml.includes('<p>This is a substantial first paragraph'));
+    assert.ok(res.contentHtml.includes('<ul><li>First key point'));
+    assert.ok(res.contentHtml.includes('<img src="https://example.com/photo.jpg" alt="Photo" loading="lazy" />'));
+    assert.ok(!res.contentHtml.includes('Navigation links'));
+    assert.ok(!res.contentHtml.includes('Share this on Twitter'));
+    assert.ok(!res.contentHtml.includes('alert('));
+  });
+
+  it('sanitizes dangerous tags, event handlers, and javascript: URLs', () => {
+    const dirty = `<p onclick="evil()">Hello <a href="javascript:alert(1)">bad</a> and <a href="https://example.com/ok">good</a><img src="javascript:alert(2)" /></p>`;
+    const clean = sanitizeArticleHtml(dirty, 'https://example.com');
+    assert.ok(!clean.includes('onclick'));
+    assert.ok(!clean.includes('javascript:'));
+    assert.ok(clean.includes('<a href="https://example.com/ok" target="_blank" rel="noopener noreferrer">good</a>'));
   });
 });

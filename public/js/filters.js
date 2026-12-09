@@ -86,11 +86,11 @@ export function isImportantArticle(article, profile, clusters) {
 }
 
 export const SMART_VIEWS = [
-  { id: 'sv-dz-morning', name: '☀️ Algeria Morning Brief', filters: { topic: 'algeria', timeWindow: '24h', sort: 'newest' } },
-  { id: 'sv-ai-cyber', name: '🤖 AI & Cyber Radar', filters: { topics: ['ai', 'cyber'], sort: 'trending' } },
-  { id: 'sv-viral-social', name: '🔥 Viral Social Pulse', filters: { platforms: ['instagram', 'x', 'reddit', 'bluesky', 'mastodon', 'telegram', 'youtube'], sort: 'engagement' } },
-  { id: 'sv-sports', name: '⚽ Football & Sports', filters: { topic: 'sports', sort: 'newest' } },
-  { id: 'sv-markets', name: '📈 Markets & Tech', filters: { topics: ['finance', 'tech'], sort: 'clustered' } },
+  { id: 'sv-dz-morning', name: 'Algeria Morning Brief', filters: { topic: 'algeria', timeWindow: '24h', sort: 'newest' } },
+  { id: 'sv-ai-cyber', name: 'AI & Cyber', filters: { topics: ['ai', 'cyber'], sort: 'trending' } },
+  { id: 'sv-viral-social', name: 'Social Pulse', filters: { platforms: ['instagram', 'x', 'reddit', 'bluesky', 'mastodon', 'telegram', 'youtube'], sort: 'engagement' } },
+  { id: 'sv-sports', name: 'Football & Sports', filters: { topic: 'sports', sort: 'newest' } },
+  { id: 'sv-markets', name: 'Markets & Tech', filters: { topics: ['finance', 'tech'], sort: 'clustered' } },
 ];
 
 export function matchesBooleanQuery(article, rawQuery, { bookmarks = new Set(), readSet = new Set() } = {}) {

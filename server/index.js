@@ -29,6 +29,7 @@ import {
 } from './storage.js';
 import { fetchSourceWithHealth, discoverFeed } from './ingest.js';
 import { clusterArticlesServer, detectBreaking, extractTrendsSnapshot } from './intelligence.js';
+import { extractArticleContent } from './extractor.js';
 import { safeFetch } from './lib/ssrf.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -53,6 +54,7 @@ const MIME_TYPES = {
   '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
 };
 
 const BROWSER_HEADERS = {
@@ -429,12 +431,16 @@ async function handleRead(target, res) {
     const title = extractMeta(html, 'property', 'og:title') || cleanText((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '');
     const image = extractMeta(html, 'property', 'og:image') || extractMeta(html, 'name', 'twitter:image');
     const siteName = extractMeta(html, 'property', 'og:site_name') || new URL(finalUrl || target).hostname;
-    const cleaned = html.replace(/<(script|style|nav|footer|aside)[\s\S]*?<\/\1>/gi, ' ');
-    const paragraphs = [...cleaned.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
-      .map((m) => cleanText(m[1]))
-      .filter((t) => t.length >= 45)
-      .slice(0, 30);
-    const data = { title, image, siteName, paragraphs };
+    const extracted = extractArticleContent(html, finalUrl || target);
+    const data = {
+      title,
+      image,
+      siteName,
+      contentHtml: extracted.contentHtml,
+      paragraphs: extracted.paragraphs,
+      wordCount: extracted.wordCount,
+      readTimeMins: extracted.readTimeMins,
+    };
     readCache.set(target, data);
     return sendJson(res, 200, data);
   } catch (err) {

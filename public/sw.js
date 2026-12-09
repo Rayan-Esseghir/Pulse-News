@@ -1,13 +1,14 @@
-const CACHE_NAME = 'pulse-v4-shell-1';
+const CACHE_NAME = 'pulse-shell-2';
 const SHELL_URLS = [
   '/',
   '/index.html',
+  '/css/fonts.css',
   '/css/tokens.css',
-  '/css/themes.css',
-  '/css/layout.css',
+  '/css/base.css',
   '/css/components.css',
   '/js/app.js',
   '/js/ui.js',
+  '/js/icons.js',
   '/js/filters.js',
   '/js/reader.js',
   '/js/storage.js',
