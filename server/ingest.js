@@ -1,7 +1,28 @@
 /**
  * server/ingest.js — Conditional GET, Retry, Health Tracking & Feed Auto-Discovery
  */
-import { decodeFeedBuffer, parseFeedXml } from './parser.js';
+import { cleanSummary, cleanText, decodeFeedBuffer, parseFeedXml } from './parser.js';
+
+export function sanitizeCachedArticles(articles = []) {
+  let changed = false;
+  const cleaned = articles.map((a) => {
+    if (!a || typeof a !== 'object') return a;
+    const nextTitle = a.title ? cleanText(a.title) : a.title;
+    const nextSummary = a.summary ? cleanSummary(a.summary) : a.summary;
+    const nextSource = a.sourceName ? cleanText(a.sourceName) : a.sourceName;
+    if (nextTitle !== a.title || nextSummary !== a.summary || nextSource !== a.sourceName) {
+      changed = true;
+      return {
+        ...a,
+        title: nextTitle,
+        summary: nextSummary,
+        sourceName: nextSource,
+      };
+    }
+    return a;
+  });
+  return { articles: cleaned, changed };
+}
 
 async function fetchWithRetry(url, headers, retries = 1) {
   let lastErr;

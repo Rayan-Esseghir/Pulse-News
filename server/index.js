@@ -27,7 +27,7 @@ import {
   mergeDefaultSources,
   pruneOldArticles,
 } from './storage.js';
-import { fetchSourceWithHealth, discoverFeed } from './ingest.js';
+import { fetchSourceWithHealth, discoverFeed, sanitizeCachedArticles } from './ingest.js';
 import { clusterArticlesServer, detectBreaking, extractTrendsSnapshot } from './intelligence.js';
 import { extractArticleContent } from './extractor.js';
 import { safeFetch } from './lib/ssrf.js';
@@ -50,6 +50,7 @@ const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
@@ -516,8 +517,9 @@ function migrateIdsAndBookmarks() {
     }
     migratedArticles.push({ ...a, id: newId, url: canon });
   }
-  if (articlesChanged) {
-    atomicWrite(DB_PATHS.articles, dedupeArticles(migratedArticles));
+  const { articles: sanitizedArticles, changed: textChanged } = sanitizeCachedArticles(migratedArticles);
+  if (articlesChanged || textChanged) {
+    atomicWrite(DB_PATHS.articles, dedupeArticles(sanitizedArticles));
   }
 
   const profile = readJson(DB_PATHS.profile, null);

@@ -137,7 +137,7 @@ export function applyFiltersAndSort(articles, state, profile, clusters) {
   const bookmarks = new Set((profile.bookmarks || []).map((b) => b.id));
   const readSet = new Set(profile.readHistory || []);
   const mutedWords = (profile.mutedWords || []).map((w) => w.toLowerCase());
-  const mutedSources = new Set(profile.mutedSources || []);
+  const mutedSources = new Set((profile.mutedSources || []).map((s) => String(s).toLowerCase()));
   const watchlist = (profile.watchlist || []).map((w) => w.toLowerCase());
 
   const customRules = profile.customRules || STARTER_RULES;
@@ -147,7 +147,7 @@ export function applyFiltersAndSort(articles, state, profile, clusters) {
 
   let list = articles.filter((a) => {
     const srcName = a.sourceName || a.source || '';
-    if (mutedSources.has(srcName) || mutedSources.has(a.sourceId)) return false;
+    if (mutedSources.has(srcName.toLowerCase()) || (a.sourceId && mutedSources.has(String(a.sourceId).toLowerCase()))) return false;
 
     // Noise & Clickbait filter
     if (a.noiseScore === undefined) {
@@ -166,6 +166,11 @@ export function applyFiltersAndSort(articles, state, profile, clusters) {
     a._rulePromoted = ruleRes.promoted;
     a._customBadge = ruleRes.customBadge;
     a._isImportant = isImportantArticle(a, profile, clusters);
+
+    if (state.view === 'today') {
+      if (a.isShort === true) return false;
+      if (a.videoId || a.platform === 'youtube') return false;
+    }
 
     if (state.topic === 'important' && !a._isImportant) return false;
     if (Array.isArray(state.topics) && state.topics.length > 0 && !state.topics.includes(a.topic)) return false;

@@ -4,8 +4,8 @@
   "description": "Algeria-first personal news, social pulse & live trends intelligence",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0f1115",
-  "theme_color": "#3b82f6",
+  "background_color": "#F7F5F0",
+  "theme_color": "#9B2C20",
   "icons": [
     {
       "src": "/icons/icon.svg",
