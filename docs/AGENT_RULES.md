@@ -1,0 +1,11 @@
+## Git protocol (applies to every phase)
+- Never commit directly to main. Only merges go to main.
+- Before starting a phase: run `git status`. If the working tree is dirty, stop and ask me.
+- Create the phase branch from an up-to-date main with `git switch main && git switch -c <branch>`.
+- Make ONE commit per numbered item, using the exact commit message given in the prompt. If an item needs no changes, skip it and tell me. If an item needs follow-up fixes, use an extra `fix(scope): ...` commit.
+- Commit only files related to that item (`git add <paths>`, not blindly `git add -A`), unless the item is a repo-wide move.
+- Before merging: start the server, load the app, and confirm there are no console errors and no failed requests. Run `npm test` if tests exist. If anything fails, fix it on the branch first.
+- Merge: `git switch main && git merge --no-ff <branch> -m "merge: <phase name>"`, then `git tag <tag>`.
+- Never run `git push --force`, `git reset --hard`, `git rebase`, or delete branches/tags without asking me.
+- Don't push unless I say so.
+- At the end, print `git log --oneline --graph -n 25` and a short summary of what changed.
