@@ -1,7 +1,7 @@
 {
   "name": "Pulse — Personal News",
   "short_name": "Pulse",
-  "description": "Algeria-first personal news, social pulse & live trends intelligence",
+  "description": "Algeria-first personal news, social dispatches & daily edition",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F7F5F0",
