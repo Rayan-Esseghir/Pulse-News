@@ -5,7 +5,7 @@ import { computeNoise } from './noiseFilter.js';
 import { getSourceSignalTier } from './feeds.js';
 import { rankArticles } from './ranker.js';
 
-export const STARTER_RULES = [
+const STARTER_RULES = [
   {
     id: 'rule-hide-memes',
     name: 'Hide Meme & Humor Flairs',
@@ -35,7 +35,7 @@ export const STARTER_RULES = [
   },
 ];
 
-export function evaluateCustomRules(article, rules = []) {
+function evaluateCustomRules(article, rules = []) {
   const text = `${article.title || ''} ${article.summary || ''}`.toLowerCase();
   let hidden = false;
   let promoted = false;
@@ -72,7 +72,7 @@ export function evaluateCustomRules(article, rules = []) {
   return { hidden, promoted, customBadge };
 }
 
-export function isImportantArticle(article, profile, clusters) {
+function isImportantArticle(article, profile, clusters) {
   const noise = article.noiseScore ?? computeNoise(article).noiseScore;
   if (noise >= 30) return false;
   if (article._rulePromoted) return true;

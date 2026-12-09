@@ -3,12 +3,12 @@
  * Algeria pinned first. France removed from featured countries/default sources.
  */
 
-export const TIER_1_KEYWORDS = [
+const TIER_1_KEYWORDS = [
   'bbc', 'al jazeera', 'sky news', 'reuters', 'nasa', 'nature', 'openai', 'deepmind',
   'ennahar', 'echorouk', 'tsa', 'aps', 'el khabar', 'france 24', 'associated press',
 ];
 
-export const TIER_3_PLATFORMS = new Set(['reddit', 'bluesky', 'mastodon', 'telegram', 'instagram', 'x', 'youtube']);
+const TIER_3_PLATFORMS = new Set(['reddit', 'bluesky', 'mastodon', 'telegram', 'instagram', 'x', 'youtube']);
 
 export function getSourceSignalTier(sourceOrName = '', platform = 'news') {
   if (typeof sourceOrName === 'object' && sourceOrName !== null) {

@@ -3,7 +3,7 @@
  */
 import { getSourceSignalTier } from './feeds.js';
 
-export function tokenize(text = '') {
+function tokenize(text = '') {
   if (!text) return [];
   const norm = String(text)
     .toLowerCase()
@@ -16,7 +16,7 @@ export function tokenize(text = '') {
   return norm.split(/[^\p{L}\p{N}]+/u).filter((t) => t.length >= 2);
 }
 
-export function buildBM25FIndex(articles) {
+function buildBM25FIndex(articles) {
   const N = Math.max(1, articles.length);
   const df = new Map();
   let totalTitleLen = 0;
@@ -49,7 +49,7 @@ export function buildBM25FIndex(articles) {
   };
 }
 
-export function scoreBM25F(doc, queryTokens, index, { k1 = 1.2, b = 0.75, titleWeight = 2.5 } = {}) {
+function scoreBM25F(doc, queryTokens, index, { k1 = 1.2, b = 0.75, titleWeight = 2.5 } = {}) {
   if (!queryTokens.length) return 0;
   let score = 0;
   for (const q of queryTokens) {

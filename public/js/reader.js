@@ -129,7 +129,7 @@ export async function translateTextApi(text, targetLang) {
   return translatedChunks.join(' ');
 }
 
-export function validateYouTubeId(id = '') {
+function validateYouTubeId(id = '') {
   return /^[\w-]{11}$/.test(id);
 }
 

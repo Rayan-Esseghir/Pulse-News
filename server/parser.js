@@ -44,7 +44,7 @@ export function decodeHtmlEntities(str = '') {
     .replace(/&([a-zA-Z]+);/g, (m, name) => NAMED_ENTITIES[name.toLowerCase()] ?? m);
 }
 
-export function unwrapCdata(str = '') {
+function unwrapCdata(str = '') {
   if (!str) return '';
   return str.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
 }
@@ -107,7 +107,7 @@ export function makeArticleId(canonicalUrl) {
   return crypto.createHash('sha1').update(canonicalUrl).digest('hex').slice(0, 16);
 }
 
-export function extractYouTubeId(url = '') {
+function extractYouTubeId(url = '') {
   if (!url) return '';
   try {
     const u = new URL(url);
