@@ -59,10 +59,6 @@ export async function loadProfile() {
   return profileCache;
 }
 
-export function getProfile() {
-  return profileCache || DEFAULT_PROFILE;
-}
-
 export async function saveProfile(nextProfile) {
   profileCache = nextProfile;
   try {
@@ -91,18 +87,4 @@ export function exportOpml(sources) {
     .map((s) => `    <outline text="${escapeXml(s.name)}" title="${escapeXml(s.name)}" type="rss" xmlUrl="${escapeXml(s.url)}" category="${escapeXml(s.topic || 'general')}" />`)
     .join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n  <head><title>Pulse Subscriptions</title></head>\n  <body>\n${outlines}\n  </body>\n</opml>`;
-}
-
-export function parseOpml(xmlText) {
-  const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
-  return Array.from(doc.querySelectorAll('outline[xmlUrl]')).map((el, i) => ({
-    id: `opml-${Date.now()}-${i}`,
-    name: el.getAttribute('title') || el.getAttribute('text') || 'Imported Feed',
-    url: el.getAttribute('xmlUrl'),
-    topic: el.getAttribute('category') || 'world',
-    region: 'GLOBAL',
-    lang: 'en',
-    type: 'news',
-    enabled: true,
-  }));
 }

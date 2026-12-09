@@ -41,7 +41,7 @@ function createHeadlineLink(art, onOpen) {
   return a;
 }
 
-export function relTime(ts, uiLang = 'en') {
+function relTime(ts, uiLang = 'en') {
   if (!ts) return '';
   return formatRelativeTime(ts, uiLang);
 }
@@ -179,7 +179,7 @@ function createClusterDisclosure(art, siblings, onOpen) {
 /**
  * Groups articles by clusterId so duplicate coverage is collapsed under the lead item.
  */
-export function groupByCluster(articles) {
+function groupByCluster(articles) {
   const seenCluster = new Map();
   const grouped = [];
 

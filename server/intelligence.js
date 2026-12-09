@@ -20,7 +20,7 @@ const STOPWORDS = new Set([
   'في', 'من', 'على', 'إلى', 'عن', 'مع', 'هذا', 'هذه', 'التي', 'الذي', 'أن', 'إن', 'كان', 'كانت', 'ما', 'لا', 'بعد', 'قبل',
 ]);
 
-export function tokenizeTitle(title = '', lang = 'en') {
+function tokenizeTitle(title = '', lang = 'en') {
   const norm = normalizeTitleForDedupe(title, lang);
   const tokens = new Set();
   for (const raw of norm.split(' ')) {

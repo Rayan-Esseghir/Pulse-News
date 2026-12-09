@@ -19,7 +19,7 @@ function isBlockedIpv4(ip) {
   return false;
 }
 
-export function isBlockedIp(ip) {
+function isBlockedIp(ip) {
   if (!ip) return true;
   const lower = ip.toLowerCase();
   if (net.isIPv4(lower)) return isBlockedIpv4(lower);
@@ -37,7 +37,7 @@ export function isBlockedIp(ip) {
   return true;
 }
 
-export async function validatePublicUrl(rawUrl) {
+async function validatePublicUrl(rawUrl) {
   let u;
   try {
     u = new URL(rawUrl);

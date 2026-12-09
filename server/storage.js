@@ -17,7 +17,7 @@ export function readJsonSafe(filePath, fallback) {
   }
 }
 
-export function atomicWriteSync(filePath, data, { backupDir = null, maxBackups = 5 } = {}) {
+function atomicWriteSync(filePath, data, { backupDir = null, maxBackups = 5 } = {}) {
   const dir = path.dirname(filePath);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 
