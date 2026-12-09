@@ -8,8 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_SOURCES } from './public/js/feeds.js';
-import { computeNoise } from './public/js/noiseFilter.js';
+import { DEFAULT_SOURCES } from '../public/js/feeds.js';
+import { computeNoise } from '../public/js/noiseFilter.js';
 import {
   parseFeedXml,
   decodeFeedBuffer,
@@ -17,23 +17,23 @@ import {
   makeArticleId,
   normalizeTitleForDedupe,
   sanitizeImageUrl,
-} from './server/parser.js';
-import { TTLCache } from './server/cache.js';
+} from './parser.js';
+import { TTLCache } from './cache.js';
 import {
   readJsonSafe,
   enqueueWrite,
   flushAllWrites,
   mergeDefaultSources,
   pruneOldArticles,
-} from './server/storage.js';
-import { fetchSourceWithHealth, discoverFeed } from './server/ingest.js';
-import { clusterArticlesServer, detectBreaking, extractTrendsSnapshot } from './server/intelligence.js';
+} from './storage.js';
+import { fetchSourceWithHealth, discoverFeed } from './ingest.js';
+import { clusterArticlesServer, detectBreaking, extractTrendsSnapshot } from './intelligence.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
-const DATA_DIR = path.join(__dirname, 'data');
-const PUBLIC_DIR = path.resolve(__dirname, 'public');
+const DATA_DIR = path.resolve(__dirname, '..', 'data');
+const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
 
 const DB_PATHS = {
   sources: path.join(DATA_DIR, 'sources.json'),
