@@ -67,10 +67,13 @@ h1, h2, h3, h4 {
 [dir="rtl"] h3,
 [lang="ar"] h1,
 [lang="ar"] h2,
-[lang="ar"] h3 {
-  font-family: var(--font-ar-ui);
+[lang="ar"] h3,
+:lang(ar) h1,
+:lang(ar) h2,
+:lang(ar) h3 {
+  font-family: var(--font-ar-body);
   letter-spacing: 0;
-  line-height: 1.45;
+  line-height: 1.38;
 }
 
 p {

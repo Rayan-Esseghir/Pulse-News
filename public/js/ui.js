@@ -103,6 +103,7 @@ function createMetaEl(art, isVisited, uiLang = 'en') {
 
   if (art.topic) {
     const topicEl = document.createElement('span');
+    topicEl.className = 'story-topic';
     topicEl.textContent = art.topic;
     meta.appendChild(topicEl);
   }
@@ -243,7 +244,7 @@ export function renderFeedSkeleton(container, layout = 'frontpage') {
   container.appendChild(list);
 }
 
-function createStoryRow({ article: art, siblings }, { readSet, showThumbnails, autoRtl, onOpen, isSavedView = false, onSaveNote = null }) {
+function createStoryRow({ article: art, siblings }, { readSet, showThumbnails, autoRtl, onOpen, isSavedView = false, onSaveNote = null, uiLang = 'en' }) {
   const isVisited = readSet.has(art.id);
   const row = document.createElement('article');
   row.className = `story-row${!showThumbnails ? ' no-thumb' : ''}${isVisited ? ' story-visited' : ''}`;
@@ -252,7 +253,7 @@ function createStoryRow({ article: art, siblings }, { readSet, showThumbnails, a
 
   const content = document.createElement('div');
   content.className = 'story-row-content';
-  content.appendChild(createMetaEl(art, isVisited));
+  content.appendChild(createMetaEl(art, isVisited, uiLang));
 
   const title = document.createElement('h3');
   title.className = 'story-row-headline';
@@ -469,7 +470,7 @@ export function renderFeed(container, items, { layout = 'frontpage', readSet, sh
     if (showThumbnails) {
       leadEl.appendChild(createMediaBox(leadArt, 'lead-media'));
     }
-    leadEl.appendChild(createMetaEl(leadArt, leadVisited));
+    leadEl.appendChild(createMetaEl(leadArt, leadVisited, uiLang));
 
     const leadTitle = document.createElement('h2');
     leadTitle.className = 'lead-headline';
@@ -504,7 +505,7 @@ export function renderFeed(container, items, { layout = 'frontpage', readSet, sh
       if (autoRtl) secEl.dir = art.lang === 'ar' ? 'rtl' : 'ltr';
       secEl.lang = art.lang || 'en';
 
-      secEl.appendChild(createMetaEl(art, visited));
+      secEl.appendChild(createMetaEl(art, visited, uiLang));
 
       const h = document.createElement('h2');
       h.className = 'secondary-headline';
@@ -538,7 +539,7 @@ export function renderFeed(container, items, { layout = 'frontpage', readSet, sh
     listWrap.className = 'story-list';
     for (let i = listStartIdx; i < grouped.length; i++) {
       const entry = grouped[i];
-      listWrap.appendChild(createStoryRow(entry, { readSet, showThumbnails, autoRtl, onOpen, isSavedView, onSaveNote }));
+      listWrap.appendChild(createStoryRow(entry, { readSet, showThumbnails, autoRtl, onOpen, isSavedView, onSaveNote, uiLang }));
       const nextEntry = grouped[i + 1];
       if (nextEntry) {
         maybeInsertNewSinceDivider(listWrap, entry.article, nextEntry.article);
@@ -762,7 +763,7 @@ export function renderTrendsView(container, { intel, googleTrends, geo, onGeoCha
       </div>
     </div>
     <div class="panel-card">
-      <h2 class="panel-heading">Trending Topics &amp; Keywords</h2>
+      <h2 class="panel-heading">Most Read Topics &amp; Keywords</h2>
       <div class="flex-row">
         ${[...intel.topHashtags, ...intel.topWords].map((w) => `<button type="button" class="filter-chip" data-term="${esc(w.label)}">${esc(w.label)} (${w.count})</button>`).join('')}
       </div>
