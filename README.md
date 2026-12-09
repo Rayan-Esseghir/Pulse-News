@@ -34,14 +34,16 @@ npm test
 ## Architecture & Folder Structure
 
 ```text
-├── package.json            # "type": "module", Node >= 20, start/dev/test scripts
-├── server.js               # Zero-dependency HTTP server (binds to 127.0.0.1)
+├── package.json            # "type": "module", Node >= 18, start/dev/test scripts
 ├── server/
+│   ├── index.js            # Zero-dependency HTTP server (binds to 127.0.0.1)
 │   ├── parser.js           # Tolerant RSS 2.0 / RSS 1.0 / Atom XML parser & canonicalizer
 │   ├── ingest.js           # Conditional GET, retries, health tracking & feed discovery
 │   ├── intelligence.js     # Server-side clustering, breaking detection & trends snapshots
 │   ├── storage.js          # Atomic writes, write queue, rolling backups & pruning
-│   └── cache.js            # Bounded LRU + TTL cache
+│   ├── cache.js            # Bounded LRU + TTL cache
+│   ├── routes/             # Route modules directory
+│   └── lib/                # Shared server helpers directory
 ├── public/                 # Static web root (served exclusively)
 │   ├── index.html
 │   ├── manifest.webmanifest
@@ -58,7 +60,7 @@ npm test
 
 | Endpoint | Method | Description |
 | :--- | :--- | :--- |
-| `/api/articles` | `GET` | Queryable articles (`q`, `topic`, `region`, `lang`, `source`, `since`, `until`, `hasImage`, `sort`, `limit`, `offset`) |
+| `/api/articles` | `GET` | Paginated articles (`limit`, `cursor`, `q`, `topic`, `region`, `lang`, `source`, `since`, `until`, `hasImage`, `sort`) with gzip & `ETag` |
 | `/api/refresh` | `POST` | Trigger background feed refresh |
 | `/api/refresh-status` | `GET` | Poll live refresh progress (`completed/total`) |
 | `/api/sources` | `GET/POST/DELETE` | Manage feed sources |

@@ -7,7 +7,7 @@ async function fetchWithRetry(url, headers, retries = 1) {
   let lastErr;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const res = await fetch(url, { headers, signal: AbortSignal.timeout(9000) });
+      const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
       if (res.status >= 500 && attempt < retries) {
         await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
         continue;

@@ -53,9 +53,9 @@ export const DEFAULT_SOURCES = [
   { id: 'dz-tsa', name: 'TSA Algérie', url: 'https://www.tsa-algerie.com/feed/', topic: 'algeria', region: 'DZ', lang: 'fr', type: 'news', enabled: true },
   { id: 'dz-algerie360', name: 'Algérie 360', url: 'https://www.algerie360.com/feed/', topic: 'algeria', region: 'DZ', lang: 'fr', type: 'news', enabled: true },
   { id: 'dz-dia', name: 'DIA Algérie', url: 'https://dia-algerie.com/feed/', topic: 'algeria', region: 'DZ', lang: 'fr', type: 'news', enabled: true },
-  { id: 'dz-aps', name: 'APS Algérie', url: 'https://www.aps.dz/algerie?format=feed&type=rss', topic: 'algeria', region: 'DZ', lang: 'fr', type: 'news', enabled: true },
+  { id: 'dz-aps', name: 'APS Algérie', url: 'https://www.aps.dz/algerie?format=feed&type=rss', topic: 'algeria', region: 'DZ', lang: 'fr', type: 'news', enabled: false, note: 'Disabled: HTTP 404' },
   { id: 'dz-dzfoot', name: 'DZFoot', url: 'https://www.dzfoot.com/feed', topic: 'algeria', region: 'DZ', lang: 'fr', type: 'news', enabled: true },
-  { id: 'dz-competition', name: 'Compétition DZ', url: 'https://www.competition.dz/feed/', topic: 'algeria', region: 'DZ', lang: 'fr', type: 'news', enabled: true },
+  { id: 'dz-competition', name: 'Compétition DZ', url: 'https://www.competition.dz/feed/', topic: 'algeria', region: 'DZ', lang: 'fr', type: 'news', enabled: false, note: 'Disabled: HTTP 404' },
   { id: 'dz-gnews-ar', name: 'Google News Algeria AR', url: 'https://news.google.com/rss/search?q=%D8%A7%D9%84%D8%AC%D8%B2%D8%A7%D8%A6%D8%B1&hl=ar&gl=DZ&ceid=DZ:ar', topic: 'algeria', region: 'DZ', lang: 'ar', type: 'news', enabled: true },
   { id: 'dz-gnews-fr', name: 'Google News Algeria FR', url: 'https://news.google.com/rss/search?q=Alg%C3%A9rie&hl=fr&gl=DZ&ceid=DZ:fr', topic: 'algeria', region: 'DZ', lang: 'fr', type: 'news', enabled: true },
 
@@ -65,13 +65,13 @@ export const DEFAULT_SOURCES = [
   { id: 'w-aj-ar', name: 'Al Jazeera AR', url: 'https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f3ef/73d0e1b4-532f-45ef-b135-bfdff8b8cab9', topic: 'world', region: 'MENA', lang: 'ar', type: 'news', enabled: true },
   { id: 'w-aj-en', name: 'Al Jazeera EN', url: 'https://www.aljazeera.com/xml/rss/all.xml', topic: 'world', region: 'GLOBAL', lang: 'en', type: 'news', enabled: true },
   { id: 'w-sky-ar', name: 'Sky News عربية', url: 'https://www.skynewsarabia.com/rss.xml', topic: 'world', region: 'MENA', lang: 'ar', type: 'news', enabled: true },
-  { id: 'w-guardian', name: 'The Guardian World', url: 'https://www.theguardian.com/world/rss', topic: 'world', region: 'GLOBAL', lang: 'en', type: 'news', enabled: true },
+  { id: 'w-guardian', name: 'The Guardian World', url: 'https://www.theguardian.com/world/rss', topic: 'world', region: 'GLOBAL', lang: 'en', type: 'news', enabled: false, note: 'Disabled: HTTP 403' },
   { id: 'w-npr', name: 'NPR News', url: 'https://feeds.npr.org/1001/rss.xml', topic: 'world', region: 'US', lang: 'en', type: 'news', enabled: true },
   { id: 'w-reuters', name: 'Reuters (GNews)', url: 'https://news.google.com/rss/search?q=site:reuters.com&hl=en&gl=US&ceid=US:en', topic: 'world', region: 'GLOBAL', lang: 'en', type: 'news', enabled: true },
   { id: 'w-economist', name: 'The Economist', url: 'https://www.economist.com/international/rss.xml', topic: 'world', region: 'GLOBAL', lang: 'en', type: 'news', enabled: true },
   { id: 'w-newarab', name: 'The New Arab', url: 'https://www.newarab.com/rss', topic: 'world', region: 'MENA', lang: 'en', type: 'news', enabled: true },
   { id: 'w-dohanews', name: 'Doha News', url: 'https://dohanews.co/feed/', topic: 'world', region: 'MENA', lang: 'en', type: 'news', enabled: true },
-  { id: 'w-almasry', name: 'Al-Masry Al-Youm', url: 'https://www.almasryalyoum.com/rss/rssfeeds', topic: 'world', region: 'MENA', lang: 'ar', type: 'news', enabled: true },
+  { id: 'w-almasry', name: 'Al-Masry Al-Youm', url: 'https://www.almasryalyoum.com/rss/rssfeeds', topic: 'world', region: 'MENA', lang: 'ar', type: 'news', enabled: false, note: 'Disabled: HTTP 403' },
 
   // 3. AI & Machine Learning
   { id: 'ai-openai', name: 'OpenAI News', url: 'https://openai.com/news/rss.xml', topic: 'ai', region: 'GLOBAL', lang: 'en', type: 'news', enabled: true },
@@ -115,7 +115,6 @@ export const DEFAULT_SOURCES = [
   // 7. Economy, Markets & Crypto
   { id: 'f-wsj', name: 'WSJ Markets', url: 'https://feeds.content.dowjones.io/public/rss/RSSMarketsMain', topic: 'finance', region: 'US', lang: 'en', type: 'news', enabled: true },
   { id: 'f-marketwatch', name: 'MarketWatch', url: 'https://feeds.content.dowjones.io/public/rss/mw_topstories', topic: 'finance', region: 'US', lang: 'en', type: 'news', enabled: true },
-  { id: 'f-bi', name: 'Business Insider', url: 'https://markets.businessinsider.com/rss/news', topic: 'finance', region: 'US', lang: 'en', type: 'news', enabled: true },
   { id: 'f-nyt', name: 'NYT Business', url: 'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml', topic: 'finance', region: 'US', lang: 'en', type: 'news', enabled: true },
   { id: 'f-bloomberg', name: 'Bloomberg (GNews)', url: 'https://news.google.com/rss/search?q=site:bloomberg.com&hl=en&gl=US&ceid=US:en', topic: 'finance', region: 'GLOBAL', lang: 'en', type: 'news', enabled: true },
   { id: 'f-coindesk', name: 'CoinDesk', url: 'https://www.coindesk.com/arc/outboundfeeds/rss/', topic: 'finance', region: 'GLOBAL', lang: 'en', type: 'news', enabled: true },
@@ -162,8 +161,8 @@ export const DEFAULT_SOURCES = [
   { id: 'au-insideevs', name: 'InsideEVs', url: 'https://insideevs.com/rss/news/all/', topic: 'auto', region: 'GLOBAL', lang: 'en', type: 'news', enabled: true },
 
   // 14. Health & Mind
-  { id: 'h-harvard', name: 'Harvard Health', url: 'https://www.health.harvard.edu/blog/feed', topic: 'health', region: 'US', lang: 'en', type: 'news', enabled: true },
-  { id: 'h-psychtoday', name: 'Psychology Today', url: 'https://www.psychologytoday.com/intl/front/feed', topic: 'health', region: 'GLOBAL', lang: 'en', type: 'news', enabled: true },
+  { id: 'h-harvard', name: 'Harvard Health', url: 'https://www.health.harvard.edu/blog/feed', topic: 'health', region: 'US', lang: 'en', type: 'news', enabled: false, note: 'Disabled: HTTP 404' },
+  { id: 'h-psychtoday', name: 'Psychology Today', url: 'https://www.psychologytoday.com/intl/front/feed', topic: 'health', region: 'GLOBAL', lang: 'en', type: 'news', enabled: false, note: 'Disabled: HTTP 502' },
   { id: 'h-sciencedaily', name: 'ScienceDaily Health', url: 'https://www.sciencedaily.com/rss/health_medicine.xml', topic: 'health', region: 'GLOBAL', lang: 'en', type: 'news', enabled: true },
 
   // 15. Climate & Energy
@@ -177,8 +176,6 @@ export const DEFAULT_SOURCES = [
   { id: 'yt-bbc', name: 'BBC News (YT)', url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UC16niRr50-MSBwiO3YDb3RA', topic: 'social', region: 'UK', lang: 'en', type: 'video', platform: 'youtube', enabled: true },
   { id: 'yt-veritasium', name: 'Veritasium', url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCHnyfMqiRRG1u-2MsSQLbXA', topic: 'social', region: 'GLOBAL', lang: 'en', type: 'video', platform: 'youtube', enabled: true },
   { id: 'yt-mkbhd', name: 'MKBHD', url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCBJycsmduvYEL83R_U4JriQ', topic: 'social', region: 'US', lang: 'en', type: 'video', platform: 'youtube', enabled: true },
-  { id: 'x-viral', name: 'X Viral Discussions', url: 'https://news.google.com/rss/search?q=site:x.com+OR+%22trending+on+X%22&hl=en&gl=US&ceid=US:en', topic: 'social', region: 'GLOBAL', lang: 'en', type: 'social', platform: 'x', enabled: true },
-  { id: 'ig-viral', name: 'Instagram Creators', url: 'https://news.google.com/rss/search?q=site:instagram.com+OR+%22on+Instagram%22&hl=en&gl=US&ceid=US:en', topic: 'social', region: 'GLOBAL', lang: 'en', type: 'social', platform: 'instagram', enabled: true },
 
   // 17. Cars, EVs & Motorsport
   { id: 'cars-cd', name: 'Car and Driver', url: 'https://www.caranddriver.com/rss/all.xml/', topic: 'cars', region: 'US', lang: 'en', type: 'news', signalTier: 2, enabled: true },

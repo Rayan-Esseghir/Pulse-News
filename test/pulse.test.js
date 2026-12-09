@@ -85,6 +85,68 @@ describe('XML Feed Parser', () => {
       'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
     );
   });
+
+  it('sets isShort on YouTube /shorts/ URLs and ignores non-image media:content', () => {
+    const xml = `<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><item>
+      <title>Quick Short</title>
+      <link>https://www.youtube.com/shorts/dQw4w9WgXcQ</link>
+      <media:content url="https://example.com/video.mp4" medium="video" />
+    </item></channel></rss>`;
+    const items = parseFeedXml(xml, { id: 'yt', name: 'YT', url: 'https://www.youtube.com/feeds/videos.xml', topic: 'social' });
+    assert.equal(items.length, 1);
+    assert.equal(items[0].isShort, true);
+    assert.equal(items[0].image, 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
+  });
+
+  it('strips boilerplate summaries, returns null when empty, and extracts Google News publisher', () => {
+    const xml = `<rss version="2.0"><channel>
+      <item>
+        <title>New chip unveiled &amp; tested</title>
+        <link>https://example.com/chip</link>
+        <description><![CDATA[<p>Fast new chip.</p> The post New chip unveiled appeared first on TechBlog.]]></description>
+        <pubDate>Wed, 02 Dec 2026 10:00:00 GMT</pubDate>
+      </item>
+      <item>
+        <title>Empty Summary Story</title>
+        <link>https://example.com/empty</link>
+        <description><![CDATA[Read More]]></description>
+      </item>
+    </channel></rss>`;
+    const items = parseFeedXml(xml, { id: 't', name: 'T', url: 'https://example.com/rss', topic: 'tech' });
+    assert.equal(items[0].summary, 'Fast new chip.');
+    assert.equal(items[1].summary, null);
+    assert.equal(items[1].dateEstimated, true);
+
+    const gnXml = `<rss version="2.0"><channel><item>
+      <title>Global Markets Rally - Reuters</title>
+      <link>https://news.google.com/rss/articles/123</link>
+      <description>&lt;a href="..."&gt;Click to read&lt;/a&gt;</description>
+      <pubDate>2099-01-01T00:00:00Z</pubDate>
+    </item></channel></rss>`;
+    const gnItems = parseFeedXml(gnXml, { id: 'gn', name: 'Google News', url: 'https://news.google.com/rss', topic: 'world' });
+    assert.equal(gnItems[0].title, 'Global Markets Rally');
+    assert.equal(gnItems[0].sourceName, 'Reuters');
+    assert.equal(gnItems[0].summary, null);
+    assert.equal(gnItems[0].dateEstimated, true);
+  });
+
+  it('parses BBC World, BBC Arabic, The Verge, Engadget, The Economist, Polygon, and Sky Sports fixtures cleanly', () => {
+    const fixtures = [
+      { name: 'BBC World', lang: 'en', xml: '<rss version="2.0"><channel><item><title><![CDATA[World &amp; Summit]]></title><link>https://www.bbc.com/news/world-1</link><description><![CDATA[Summary &#8217;test&#8217;]]></description></item></channel></rss>' },
+      { name: 'BBC Arabic', lang: 'ar', xml: '<rss version="2.0"><channel><item><title><![CDATA[قمة دولية جديدة]]></title><link>https://www.bbc.com/arabic/1</link><description><![CDATA[تفاصيل القمة الدولية]]></description></item></channel></rss>' },
+      { name: 'The Verge', lang: 'en', xml: '<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Verge Atom</title><link rel="alternate" href="https://www.theverge.com/1"/><content type="html">&lt;p&gt;Hardware &amp;quot;news&amp;quot;&lt;/p&gt;</content></entry></feed>' },
+      { name: 'Engadget', lang: 'en', xml: '<rss version="2.0"><channel><item><title>Engadget Review</title><link>https://www.engadget.com/1</link><description>Hands-on &amp;amp; review</description></item></channel></rss>' },
+      { name: 'The Economist', lang: 'en', xml: '<rss version="2.0"><channel><item><title>Global Trade</title><link>https://www.economist.com/1</link><description>Analysis &amp;ndash; 2026</description></item></channel></rss>' },
+      { name: 'Polygon', lang: 'en', xml: '<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Polygon Game</title><link rel="alternate" href="https://www.polygon.com/1"/><summary>Review &#x2014; great</summary></entry></feed>' },
+      { name: 'Sky Sports', lang: 'en', xml: '<rss version="2.0"><channel><item><title>Premier League</title><link>https://www.skysports.com/1</link><description>Match report</description></item></channel></rss>' },
+    ];
+    for (const f of fixtures) {
+      const items = parseFeedXml(f.xml, { id: f.name, name: f.name, url: 'https://example.com/rss', topic: 'world', lang: f.lang });
+      assert.equal(items.length, 1, `Expected 1 item for ${f.name}`);
+      assert.ok(items[0].title.length > 0);
+      assert.ok(!items[0].title.includes('<![CDATA['));
+    }
+  });
 });
 
 describe('Clustering & Boolean Search', () => {

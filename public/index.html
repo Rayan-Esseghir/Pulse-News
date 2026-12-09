@@ -34,11 +34,11 @@
         <div class="brand">
           <span class="brand-mark">◆</span>
           <div>
-            <h1 class="brand-title">Pulse <span style="opacity:0.6;font-weight:400;">V4</span></h1>
+            <h1 class="brand-title">Pulse <span class="brand-version">V4</span></h1>
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span id="refreshCountdown" style="font-size:0.75rem;color:var(--text-muted);"></span>
+        <div class="flex-row">
+          <span id="refreshCountdown" class="text-xs-muted"></span>
           <button id="contextBarToggleBtn" class="btn btn-sm" type="button" title="Toggle Algiers Context Bar">🇩🇿</button>
           <button id="cmdPaletteBtn" class="btn btn-sm" type="button" title="Command Palette (Ctrl+K)">⌘K</button>
           <select id="layoutSelect" class="select" aria-label="Layout">
@@ -59,8 +59,8 @@
       </div>
 
       <div class="header-controls">
-        <input id="searchInput" class="input" style="flex:1;min-width:220px;" type="search" placeholder='Boolean search: "AI" -crypto source:bbc lang:ar ...' />
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <input id="searchInput" class="input search-input-main" type="search" placeholder='Boolean search: "AI" -crypto source:bbc lang:ar ...' />
+        <div class="flex-row-sm">
           <select id="regionFilter" class="select">
             <option value="all">🌍 All Regions</option>
             <option value="DZ">🇩🇿 Algeria</option>
@@ -99,7 +99,7 @@
 
   <div class="app-shell">
     <aside class="sidebar">
-      <nav id="mainNav" style="display:flex;flex-direction:column;gap:4px;">
+      <nav id="mainNav" class="flex-col-xs">
         <a href="#today" class="nav-item active" data-view="today"><span>📰 Today's Feed</span></a>
         <a href="#trends" class="nav-item" data-view="trends"><span>🔥 Trends & Radar</span></a>
         <a href="#social" class="nav-item" data-view="social"><span>⚡ Social Pulse</span></a>
@@ -108,17 +108,17 @@
         <a href="#settings" class="nav-item" data-view="settings"><span>⚙️ Control Center</span></a>
       </nav>
 
-      <div class="panel-card" style="padding:10px;margin:0;">
-        <div style="font-size:0.74rem;font-weight:600;color:var(--text-muted);margin-bottom:6px;">SMART VIEWS</div>
-        <div id="smartViewsList" style="display:flex;flex-direction:column;gap:4px;"></div>
+      <div class="panel-card smart-views-card">
+        <div class="smart-views-heading">SMART VIEWS</div>
+        <div id="smartViewsList" class="flex-col-xs"></div>
       </div>
 
       <button id="analyticsBtn" class="btn btn-sm" type="button">📊 Stats & Insights</button>
     </aside>
 
-    <main id="mainContent" style="min-width:0;">
+    <main id="mainContent" class="min-w-0">
       <div id="trendsTicker" class="trends-ticker"></div>
-      <div id="activeFiltersBar" class="status-banner hidden" style="flex-wrap:wrap;gap:6px;"></div>
+      <div id="activeFiltersBar" class="status-banner hidden active-filters-bar"></div>
       <div id="subViewContainer"></div>
       <section id="feedContainer" class="feed-grid"></section>
     </main>
@@ -128,8 +128,8 @@
   <div id="readerModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-header">
-        <div id="modalMeta" style="font-size:0.78rem;color:var(--text-muted);"></div>
-        <div style="display:flex;gap:6px;">
+        <div id="modalMeta" class="text-sm-muted"></div>
+        <div class="flex-row-sm">
           <button id="modalReadFullBtn" class="btn btn-sm" type="button">📖 Full Article</button>
           <button id="modalTranslateBtn" class="btn btn-sm" type="button">🌐 Translate</button>
           <button id="closeReaderBtn" class="btn btn-sm" type="button">✕</button>
@@ -145,17 +145,17 @@
 
   <!-- Command Palette (Ctrl+K) -->
   <div id="cmdModal" class="modal-backdrop hidden">
-    <div class="modal-card" style="max-width:520px;">
+    <div class="modal-card modal-card-sm">
       <div class="modal-header">
-        <input id="cmdInput" class="input" style="width:100%;" placeholder="Jump to topic, view, or action..." />
+        <input id="cmdInput" class="input w-full" placeholder="Jump to topic, view, or action..." />
       </div>
-      <div id="cmdResults" class="modal-body" style="max-height:320px;"></div>
+      <div id="cmdResults" class="modal-body cmd-results-list"></div>
     </div>
   </div>
 
   <!-- Analytics Drawer Modal -->
   <div id="analyticsModal" class="modal-backdrop hidden">
-    <div class="modal-card" style="max-width:600px;">
+    <div class="modal-card modal-card-md">
       <div class="modal-header">
         <strong>📊 Stats & Insights</strong>
         <button id="closeAnalyticsBtn" class="btn btn-sm" type="button">✕</button>

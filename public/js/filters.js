@@ -181,20 +181,25 @@ export function applyFiltersAndSort(articles, state, profile, clusters) {
     if (state.onlyWithVideo && !a.videoId && a.platform !== 'youtube') return false;
     if (state.onlyUnread && readSet.has(a.id)) return false;
     if (state.onlyWatchlist && !watchlist.some((w) => hay.includes(w))) return false;
-    if (state.onlyClustered && (clusters.get(a.id)?.length || 1) < 2) return false;
+    if (state.onlyClustered && (a.clusterSize || 1) < 2) return false;
     if (state.view === 'saved' && !bookmarks.has(a.id)) return false;
     if (!matchesBooleanQuery(a, state.searchQuery)) return false;
     return true;
   });
 
   if (state.sort === 'newest') {
-    list.sort((a, b) => b.publishedAt - a.publishedAt);
+    list.sort((a, b) => {
+      const estA = Boolean(a.dateEstimated || a.dateApprox);
+      const estB = Boolean(b.dateEstimated || b.dateApprox);
+      if (estA !== estB) return estA ? 1 : -1;
+      return b.publishedAt - a.publishedAt;
+    });
   } else if (state.sort === 'clustered') {
-    list.sort((a, b) => (clusters.get(b.id)?.length || 1) - (clusters.get(a.id)?.length || 1) || b.publishedAt - a.publishedAt);
+    list.sort((a, b) => (b.clusterSize || 1) - (a.clusterSize || 1) || b.publishedAt - a.publishedAt);
   } else if (state.sort === 'engagement') {
     list.sort((a, b) => (b.engagement || 0) - (a.engagement || 0) || b.publishedAt - a.publishedAt);
   } else if (state.sort === 'az') {
-    list.sort((a, b) => a.source.localeCompare(b.source));
+    list.sort((a, b) => (a.sourceName || a.source || '').localeCompare(b.sourceName || b.source || ''));
   } else {
     // Smart Pulse: BM25F + Gravity Decay + MMR Diversity
     list = rankArticles(list, {
