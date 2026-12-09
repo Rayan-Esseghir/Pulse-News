@@ -1,81 +1,121 @@
-# Pulse V4+ — Personal News, Social Pulse & Live Trends Intelligence
+# Pulse v5 — Algeria-First Personal News Reader
 
-> **Live Website:** [https://pulse-news-y0w3.onrender.com](https://pulse-news-y0w3.onrender.com)
+> **Live:** [https://pulse-news-y0w3.onrender.com](https://pulse-news-y0w3.onrender.com)
 
-A zero-dependency, Algeria-first personal news, social pulse, and live trends intelligence hub built with **Vanilla ES6+ JavaScript**, **CSS3**, **HTML5**, and a lightweight **Node.js (>= 18)** backend using only built-in modules.
+Pulse is a zero-dependency personal news reader built with vanilla ES modules, plain CSS and a small Node.js (>= 18) server that uses only built-in modules. It aggregates 100+ RSS/Atom sources across 20 topics, ranks them, clusters duplicate coverage, and presents them as an editorial newspaper front page with a distraction-free reader. Arabic (RTL), French and English are first-class.
 
-> **Privacy Note:** `data/` is gitignored, so your personal bookmarks, watchlist, and reading history are never committed or shared when deploying. Fresh cloud containers initialize an empty `data/` directory automatically.
+> **Privacy:** `data/` is gitignored. Bookmarks, notes, watchlist and reading history live in `data/user-profile.json` on the server, with a `localStorage` mirror in the browser. Nothing is committed or shared.
 
-## Key Features
+## What's new in v5
 
-- **20+ Curated Topics**: Algeria (pinned first), World, AI & ML, Tech, Dev, Cybersecurity, Economy & Crypto, Sports, Science/Astronomy/Physics, Cars & Motorsport, History & Archaeology, Deep Ideas & Books, Wonders & Curiosities, Gaming, Cinema, Health, Climate, and Social Pulse.
-- **Signal-to-Noise Engine**: Automatic meme, clickbait, and low-effort social detector (`public/js/noiseFilter.js`) across **AR / EN / FR**, `⭐ Important` category, Source Signal Tiers (Tier 1–3), and a transparent **Hidden Noisy Items** review drawer.
-- **Smart Pulse Ranking**: Tokenized **BM25F** relevance + **Hacker News gravity time-decay** + **Maximal Marginal Relevance (MMR)** diversity interleaving (`public/js/ranker.js`) with a live `ⓘ` score breakdown.
-- **Custom IF → THEN Rules & 1-Click Filter Reset**: Build custom rules to hide, promote, or badge stories, plus a sticky **Active Filters Bar** with **`🧹 Remove All Filters`**.
-- **Multi-Language & Auto-RTL**: Full support for **Arabic (RTL)**, **French**, and **English**, with 5 themes (`obsidian`, `light`, `sepia`, `oled`, `terminal`) and 4 layouts (`grid`, `list`, `masonry`, `newspaper`).
-- **Persistent Local JSON Database**: Atomic disk persistence (`data/sources.json`, `data/articles-cache.json`, `data/user-profile.json`, `data/trends-history.json`) with rolling backups, OPML import/export, and JSON backup/restore.
+- **Editorial redesign:** newspaper front page (lead story + secondary column + dense list), a compact-list layout, self-hosted fonts (Source Serif 4, Public Sans, IBM Plex Sans Arabic, Noto Naskh Arabic) with size-adjusted fallbacks.
+- **Three themes + system default:** Paper, Dark, Sepia (design tokens in `public/css/tokens.css`).
+- **Full-page reader** at `#/read/<id>`: server-side extraction, strict sanitizer, font size / serif-sans toggle, theme toggle, on-demand translation (AR/EN/FR), personal notes on saved articles, prev/next navigation, reading-progress bar.
+- **Morning Edition:** a collapsible top-10 digest (Algeria first, then most-covered stories).
+- **Command palette** (`Ctrl/Cmd + K`) for sections, sources, saved articles and actions.
+- **Safer server:** SSRF-guarded fetching (`server/lib/ssrf.js`) for reader, OG and proxy endpoints, no-traversal static serving, request-size limits, atomic JSON writes with rolling backups.
+- **Smarter ingestion:** conditional GET (ETag / Last-Modified), retry, per-source health tracking, auto-pause of dead sources after 10 consecutive failures, tolerant parser (RSS 2.0, RDF, Atom, CDATA, non-UTF-8 charsets, Google News publisher extraction, YouTube thumbnails/Shorts).
+- **Accessible by default:** skip link, live announcer, focus-visible styles, 44px touch targets, logical CSS properties for RTL, reduced-motion support.
 
-## Quick Start
+## Features
+
+**Reading & curation**
+- Topics: Algeria (pinned first), World, Tech, AI, Business, Sports, Science, Dev & Startups, Cybersecurity, Gaming, Cinema & Culture, Design, Auto & EVs, Motorsport, History, Ideas & Books, Curiosities, Health, Climate & Energy, Social & Video, plus a computed **Important** view.
+- Views: Front Page, per-topic, Video, Saved, Trends, Social, Sources & Rules.
+- Saved articles with notes, JSON export, and saved filter views (plus built-in smart views).
+- Unread dots, visited dimming, "new since your last visit" divider, optional hide-read.
+
+**Intelligence**
+- **Ranking ("Top Stories"):** BM25F relevance against your watchlist/search + source signal tiers + cluster consensus + gravity time-decay + MMR diversity re-ranking (`public/js/ranker.js`). Estimated dates are penalised.
+- **Clustering:** title-token Jaccard clustering across sources within 48h, with an entity map for AR/FR/EN (`server/intelligence.js`). Duplicate coverage collapses under the lead item ("Also reported by …").
+- **Breaking detection:** recent + multi-source or watchlist hit.
+- **Noise filter ("Clean Feed"):** meme, clickbait, emoji/caps/punctuation spam in AR/EN/FR (`public/js/noiseFilter.js`) with a "Hidden: N" reveal button.
+- **Rules engine:** hide / promote / badge rules evaluated client-side. Starter rules ship by default; `profile.customRules` is honoured (no rule-builder UI yet).
+
+**Search syntax**
+`source:bbc` · `-source:cnn` · `topic:ai` · `region:dz` · `lang:ar` · `is:unread` · `is:saved` · `has:image` · `"exact phrase"` · `-exclude`
+
+**Sources**
+- Per-source priority (P1–P3), test, mute, enable/disable, delete; feed auto-discovery from a site URL (API); OPML **export**.
+- Social: Mastodon trends, Bluesky trending topics, Reddit hot (best effort), Hacker News, Telegram public channels, YouTube channel feeds.
+- Algiers weather and EUR/USD→DZD context endpoint, Google Trends by region.
+
+## Quick start
 
 ```bash
-npm start
-# or with auto-reload during development:
-npm run dev
+npm start        # http://127.0.0.1:3000
+npm run dev      # auto-reload
+npm test         # node:test suite
 ```
 
-Open `http://127.0.0.1:3000` in your browser.
+Environment variables: `PORT` (default 3000), `HOST` (default `127.0.0.1`).
 
-Run the automated test suite:
+## Keyboard shortcuts
 
-```bash
-npm test
-```
+| Key | Action |
+| :--- | :--- |
+| `Ctrl/Cmd + K` | Command palette |
+| `Esc` | Close popovers / leave reader |
+| `j` / `k` | Next / previous article (opens first on list views) |
+| `s` | Save / unsave current article (in reader) |
 
-## Architecture & Folder Structure
+## Project structure
 
 ```text
-├── package.json            # "type": "module", Node >= 18, start/dev/test scripts
+├── package.json
 ├── server/
-│   ├── index.js            # Zero-dependency HTTP server (binds to 127.0.0.1)
-│   ├── parser.js           # Tolerant RSS 2.0 / RSS 1.0 / Atom XML parser & canonicalizer
-│   ├── ingest.js           # Conditional GET, retries, health tracking & feed discovery
-│   ├── intelligence.js     # Server-side clustering, breaking detection & trends snapshots
-│   ├── storage.js          # Atomic writes, write queue, rolling backups & pruning
-│   ├── cache.js            # Bounded LRU + TTL cache
-│   ├── routes/             # Route modules directory
-│   └── lib/                # Shared server helpers directory
-├── public/                 # Static web root (served exclusively)
-│   ├── index.html
-│   ├── manifest.webmanifest
-│   ├── sw.js               # Service worker (shell + stale-while-revalidate /api/articles)
-│   ├── icons/icon.svg      # App & browser tab icon
-│   ├── css/                # tokens.css, themes.css, layout.css, components.css
-│   └── js/                 # app.js, ranker.js, noiseFilter.js, filters.js, ui.js, reader.js, storage.js, trends.js, feeds.js, i18n.js
-├── test/
-│   └── pulse.test.js       # node:test unit suite
-└── data/                   # Runtime JSON caches & user profile (gitignored)
+│   ├── index.js          # HTTP server, routes, refresh pipeline
+│   ├── parser.js         # RSS/Atom parser, entity decoding, URL canonicalisation, language detection
+│   ├── ingest.js         # Conditional GET, retries, health tracking, feed discovery
+│   ├── intelligence.js   # Clustering, breaking detection, trends snapshots
+│   ├── extractor.js      # Reader-mode extraction + allowlist HTML sanitizer
+│   ├── storage.js        # Atomic writes, write queue, backups, pruning, source merge
+│   ├── cache.js          # Bounded LRU + TTL cache
+│   └── lib/ssrf.js       # Public-URL validation, DNS IP filtering, redirect/size guards
+├── public/
+│   ├── index.html, manifest.webmanifest, sw.js
+│   ├── icons/icon.svg
+│   ├── fonts/            # Self-hosted woff2 files
+│   ├── css/              # fonts.css, tokens.css, base.css, components.css
+│   └── js/               # app.js, ui.js, feeds.js, filters.js, ranker.js, noiseFilter.js,
+│                         # reader.js, storage.js, trends.js, i18n.js, icons.js, commandPalette.js
+├── test/pulse.test.js    # parser, clustering, boolean search, extractor/sanitizer tests
+├── docs/AGENT_RULES.md   # Git workflow rules for AI-assisted phases
+└── data/                 # Runtime JSON (gitignored)
 ```
 
-## API Reference
+## API reference
 
 | Endpoint | Method | Description |
 | :--- | :--- | :--- |
-| `/api/articles` | `GET` | Paginated articles (`limit`, `cursor`, `q`, `topic`, `region`, `lang`, `source`, `since`, `until`, `hasImage`, `sort`) with gzip & `ETag` |
-| `/api/refresh` | `POST` | Trigger background feed refresh |
-| `/api/refresh-status` | `GET` | Poll live refresh progress (`completed/total`) |
-| `/api/sources` | `GET/POST/DELETE` | Manage feed sources |
-| `/api/sources/discover` | `POST` | Auto-discover RSS/Atom feed from a website URL |
-| `/api/sources/test` | `GET` | Test a single source's health (`?id=...`) |
-| `/api/state` | `GET/POST` | Load/save user profile, watchlist, custom rules, and settings |
-| `/api/context` | `GET` | Algiers weather (Open-Meteo) and EUR/USD to DZD rates |
-| `/api/read` | `GET` | Reader-mode article extraction (`?url=...`) |
-| `/api/translate` | `GET` | Live translation (`?text=...&tl=...`) |
-| `/api/trends/google` | `GET` | Google Trends RSS (`?geo=DZ`) |
-| `/api/telegram` | `GET` | Public Telegram channel preview (`?channel=...`) |
-| `/api/img` | `GET` | Safe image proxy (`image/*` only, 5 MB cap) |
-| `/api/health` | `GET` | Server health & uptime |
+| `/api/articles` | GET | Paginated articles (`limit`, `cursor`, `q`, `topic`, `region`, `lang`, `source`, `since`, `until`, `hasImage`, `sort`), gzip + ETag |
+| `/api/refresh` | POST | Start background refresh |
+| `/api/refresh-status` | GET | Refresh progress |
+| `/api/sources` | GET / POST / PUT / DELETE | Manage sources |
+| `/api/sources/test` | GET | Test one source (`?id=`) |
+| `/api/sources/discover` | POST | Find a feed from a site URL |
+| `/api/state` | GET / POST | Load / merge-save user profile |
+| `/api/read` | GET | Reader extraction (`?url=`), SSRF-guarded |
+| `/api/og` | GET | Open Graph image lookup, SSRF-guarded |
+| `/api/proxy` | GET | Text proxy, SSRF-guarded |
+| `/api/img` | GET | Image proxy (`image/*`, 5 MB cap) |
+| `/api/translate` | GET | Translation via Google endpoint (`text`, `tl`) |
+| `/api/trends/google` | GET | Google Trends RSS (`?geo=`) |
+| `/api/social` | GET | Aggregated social posts |
+| `/api/telegram` | GET | Public Telegram channel preview |
+| `/api/context` | GET | Algiers weather + FX rates |
+| `/health`, `/api/health` | GET | Uptime and refresh state |
 
-## Keyboard Shortcuts
+## Known limitations
 
-- `Ctrl/Cmd + K` — Open Command Palette
-- `Esc` — Close active modal
+- **No authentication.** The API is intended for a single user. On a public host anyone who can reach it can read/modify your profile and sources. Keep it on localhost, or put it behind an auth proxy.
+- The client ranks and filters only the articles it has loaded (60 per page); topic tabs do not yet query the server.
+- Source test/discovery and `/api/img` use plain `fetch` rather than the SSRF-guarded fetcher.
+- OPML and profile backups are export-only (no import UI).
+- Rule builder UI and the rank-score breakdown display are not exposed yet (data exists in the model).
+- Some UI strings in the reader and settings are English-only.
+- Public hosts may block or rate-limit Reddit, Google News and some publishers.
+
+## License
+
+MIT — see `LICENSE`.
