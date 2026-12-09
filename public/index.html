@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#9B2C20" />
   <title>Pulse — Personal News &amp; Longform Reader</title>
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="manifest" href="manifest.webmanifest" />
@@ -12,6 +13,8 @@
   <link rel="stylesheet" href="css/components.css" />
 </head>
 <body>
+  <a href="#mainContent" class="skip-link">Skip to content</a>
+  <div id="liveAnnouncer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   <div id="readingProgressTrack" class="reading-progress-track hidden" aria-hidden="true">
     <div id="readingProgressFill" class="reading-progress-fill"></div>
   </div>
@@ -21,12 +24,23 @@
       <div class="header-brand-group">
         <a href="#today" class="brand-wordmark">Pulse</a>
         <time id="headerDate" class="header-date"></time>
+        <span id="refreshStatusText" class="header-date refresh-status-text" aria-live="polite"></span>
       </div>
 
       <div class="header-actions">
         <div class="search-wrap">
           <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <input id="searchInput" class="search-input" type="search" placeholder="Search stories, source:bbc, lang:ar..." aria-label="Search stories" />
+          <button id="searchHelpBtn" class="btn-icon search-help-btn" type="button" aria-expanded="false" aria-controls="searchHelpPopover" aria-label="Search syntax help" title="Search syntax help">?</button>
+          <div id="searchHelpPopover" class="search-help-popover hidden" role="dialog" aria-label="Search syntax help">
+            <div class="popover-label">Search Syntax</div>
+            <ul class="search-help-list">
+              <li><code>source:bbc</code> · <code>-source:cnn</code></li>
+              <li><code>topic:ai</code> · <code>region:dz</code> · <code>lang:ar</code></li>
+              <li><code>is:unread</code> · <code>is:saved</code> · <code>has:image</code></li>
+              <li><code>"exact phrase"</code> · <code>-exclude</code></li>
+            </ul>
+          </div>
         </div>
 
         <select id="langFilter" class="select" aria-label="Language">
@@ -35,6 +49,8 @@
           <option value="en">English</option>
           <option value="fr">Français</option>
         </select>
+
+        <button id="cmdPaletteBtn" class="btn btn-sm" type="button" aria-label="Command palette" title="Command palette (Ctrl+K)">Ctrl+K</button>
 
         <div class="settings-anchor">
           <button id="settingsToggleBtn" class="btn btn-icon" type="button" aria-expanded="false" aria-controls="settingsPopover" aria-label="Edition settings" title="Edition settings">
@@ -99,6 +115,7 @@
 
             <div class="popover-actions">
               <button id="cleanFeedBtn" class="btn btn-sm btn-accent" type="button" aria-pressed="true">Clean Feed: On</button>
+              <button id="hideReadBtn" class="btn btn-sm" type="button" aria-pressed="false">Hide read: Off</button>
               <button id="hiddenNoisyBtn" class="btn btn-sm hidden" type="button">Hidden: 0</button>
               <button id="refreshBtn" class="btn btn-sm" type="button">
                 <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
@@ -129,6 +146,7 @@
       <button class="section-tab" type="button" data-topic="finance">Business</button>
       <button class="section-tab" type="button" data-topic="sports">Sports</button>
       <button class="section-tab" type="button" data-topic="science">Science</button>
+      <button class="section-tab" type="button" data-section="video">Video</button>
       <button class="section-tab" type="button" data-section="saved">Saved <span id="savedCount" class="section-count">0</span></button>
 
       <div class="more-topics-wrap">
@@ -142,11 +160,19 @@
   </nav>
 
   <main id="mainContent" class="app-shell">
+    <h1 id="pageTitle" class="sr-only">Pulse — Today's Edition</h1>
     <div id="activeFiltersBar" class="active-filters-bar hidden"></div>
     <div id="subViewContainer"></div>
     <section id="feedContainer"></section>
     <section id="readerContainer" class="hidden"></section>
   </main>
+
+  <div id="cmdPaletteBackdrop" class="cmd-palette-backdrop hidden" role="dialog" aria-modal="true" aria-label="Command palette">
+    <div class="cmd-palette-dialog">
+      <input id="cmdPaletteInput" class="cmd-palette-input" type="search" role="combobox" aria-expanded="true" aria-controls="cmdPaletteList" aria-label="Search commands, sections, sources, and saved articles" placeholder="Search sections, sources, saved articles, or actions..." />
+      <ul id="cmdPaletteList" class="cmd-palette-list" role="listbox"></ul>
+    </div>
+  </div>
 
   <script type="module" src="js/app.js"></script>
 </body>

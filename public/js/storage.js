@@ -20,6 +20,7 @@ const DEFAULT_PROFILE = {
     autoRtl: true,
     translateTarget: 'off',
     autoRefreshMins: 15,
+    hideRead: false,
   },
   lastVisitAt: null,
 };

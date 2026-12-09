@@ -2,8 +2,9 @@
  * js/ui.js — Editorial Newspaper UI, Clusters, Reader & Sub-Views
  */
 
-import { TOPICS } from './feeds.js';
+import { TOPICS, getSourceSignalTier } from './feeds.js';
 import { iconHtml } from './icons.js';
+import { t, formatRelativeTime, formatDateTime } from './i18n.js';
 import { estimateReadTime, getYouTubeEmbedUrl, renderSafeHtmlToElement } from './reader.js';
 
 export function esc(s) {
@@ -14,14 +15,35 @@ export function esc(s) {
     .replace(/"/g, '&quot;');
 }
 
-export function relTime(ts) {
+export function safeHref(url) {
+  if (!url) return '#';
+  const s = String(url).trim();
+  if (s.startsWith('#')) return s;
+  try {
+    const parsed = new URL(s, window.location.origin);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href;
+    }
+  } catch { /* ignore */ }
+  return '#';
+}
+
+function createHeadlineLink(art, onOpen) {
+  const a = document.createElement('a');
+  a.className = 'headline-link';
+  a.href = `#/read/${encodeURIComponent(art.id)}`;
+  a.textContent = art.title;
+  a.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onOpen(art);
+  });
+  return a;
+}
+
+export function relTime(ts, uiLang = 'en') {
   if (!ts) return '';
-  const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (sec < 60) return 'Just now';
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}m`;
-  const hr = Math.floor(min / 60);
-  return hr < 24 ? `${hr}h` : `${Math.floor(hr / 24)}d`;
+  return formatRelativeTime(ts, uiLang);
 }
 
 function getInitials(name = '') {
@@ -57,7 +79,7 @@ function createMediaBox(art, className) {
   return wrap;
 }
 
-function createMetaEl(art, isVisited) {
+function createMetaEl(art, isVisited, uiLang = 'en') {
   const meta = document.createElement('div');
   meta.className = 'story-meta';
 
@@ -76,7 +98,7 @@ function createMetaEl(art, isVisited) {
   const time = document.createElement('time');
   time.className = 'meta-time';
   if (art.publishedAt) time.dateTime = new Date(art.publishedAt).toISOString();
-  time.textContent = `${relTime(art.publishedAt)}${art.dateEstimated || art.dateApprox ? ' ~' : ''}`;
+  time.textContent = `${relTime(art.publishedAt, uiLang)}${art.dateEstimated || art.dateApprox ? ' ~' : ''}`;
   meta.appendChild(time);
 
   if (art.topic) {
@@ -221,7 +243,7 @@ export function renderFeedSkeleton(container, layout = 'frontpage') {
   container.appendChild(list);
 }
 
-function createStoryRow({ article: art, siblings }, { readSet, showThumbnails, autoRtl, onOpen }) {
+function createStoryRow({ article: art, siblings }, { readSet, showThumbnails, autoRtl, onOpen, isSavedView = false, onSaveNote = null }) {
   const isVisited = readSet.has(art.id);
   const row = document.createElement('article');
   row.className = `story-row${!showThumbnails ? ' no-thumb' : ''}${isVisited ? ' story-visited' : ''}`;
@@ -235,7 +257,7 @@ function createStoryRow({ article: art, siblings }, { readSet, showThumbnails, a
   const title = document.createElement('h3');
   title.className = 'story-row-headline';
   title.dir = 'auto';
-  title.textContent = art.title;
+  title.appendChild(createHeadlineLink(art, onOpen));
   content.appendChild(title);
 
   if (art.summary) {
@@ -244,6 +266,20 @@ function createStoryRow({ article: art, siblings }, { readSet, showThumbnails, a
     sum.dir = 'auto';
     sum.textContent = art.summary;
     content.appendChild(sum);
+  }
+
+  if (isSavedView && onSaveNote) {
+    const noteBox = document.createElement('div');
+    noteBox.className = 'saved-note-box';
+    const textarea = document.createElement('textarea');
+    textarea.className = 'saved-note-input';
+    textarea.placeholder = 'Add a local note...';
+    textarea.setAttribute('aria-label', `Note for ${art.title}`);
+    textarea.value = art.note || '';
+    textarea.addEventListener('click', (e) => e.stopPropagation());
+    textarea.addEventListener('change', (e) => onSaveNote(art.id, e.target.value));
+    noteBox.appendChild(textarea);
+    content.appendChild(noteBox);
   }
 
   const clusterEl = createClusterDisclosure(art, siblings, onOpen);
@@ -258,13 +294,145 @@ function createStoryRow({ article: art, siblings }, { readSet, showThumbnails, a
   return row;
 }
 
-export function renderFeed(container, items, { layout = 'frontpage', readSet, showThumbnails = true, autoRtl = true, lastVisitAt = 0, onOpen }) {
+export function selectMorningEditionStories(articles, sources = [], limit = 10) {
+  const sourcePriorityMap = new Map();
+  for (const s of sources) {
+    if (s && s.id) sourcePriorityMap.set(s.id, Number(s.priority) || 0);
+    if (s && s.name) sourcePriorityMap.set(s.name.toLowerCase(), Number(s.priority) || 0);
+  }
+
+  const getPriority = (a) => {
+    const byId = sourcePriorityMap.get(a.sourceId);
+    if (byId) return byId;
+    const byName = sourcePriorityMap.get((a.sourceName || a.source || '').toLowerCase());
+    if (byName) return byName;
+    return getSourceSignalTier(a.sourceName || a.source, a.platform);
+  };
+
+  const isAlgeria = (a) => a.region === 'DZ' || a.topic === 'algeria';
+
+  const candidates = articles
+    .filter((a) => !a.isShort && !a.videoId && a.platform !== 'youtube' && (a.noiseScore || 0) < 40 && a.title)
+    .slice()
+    .sort((a, b) => {
+      const dzA = isAlgeria(a) ? 1 : 0;
+      const dzB = isAlgeria(b) ? 1 : 0;
+      if (dzA !== dzB) return dzB - dzA;
+
+      const cA = a.clusterSize || 1;
+      const cB = b.clusterSize || 1;
+      if (cA !== cB) return cB - cA;
+
+      const pA = getPriority(a);
+      const pB = getPriority(b);
+      if (pA !== pB) return pA - pB;
+
+      return (b.publishedAt || 0) - (a.publishedAt || 0);
+    });
+
+  const picked = [];
+  const seenClusters = new Set();
+  const seenTitles = new Set();
+
+  for (const art of candidates) {
+    if (art.clusterId && seenClusters.has(art.clusterId)) continue;
+    const normTitle = art.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().slice(0, 48);
+    if (normTitle && seenTitles.has(normTitle)) continue;
+
+    if (art.clusterId) seenClusters.add(art.clusterId);
+    if (normTitle) seenTitles.add(normTitle);
+    picked.push(art);
+    if (picked.length >= limit) break;
+  }
+
+  return picked;
+}
+
+export function renderMorningEdition(container, stories, { readSet, isCollapsed, onToggleCollapse, onOpen, uiLang = 'en' }) {
+  if (!stories || stories.length === 0) return;
+
+  const section = document.createElement('section');
+  section.className = 'morning-edition panel-card';
+  section.setAttribute('aria-label', t('morningEdition', uiLang));
+
+  const header = document.createElement('div');
+  header.className = 'morning-edition-header';
+
+  const titleGroup = document.createElement('div');
+  titleGroup.className = 'morning-edition-title-group';
+
+  const kicker = document.createElement('span');
+  kicker.className = 'morning-edition-kicker';
+  kicker.textContent = t('morningEdition', uiLang);
+
+  const countEl = document.createElement('span');
+  countEl.className = 'header-date';
+  countEl.textContent = `${stories.length}`;
+
+  titleGroup.append(kicker, countEl);
+
+  const toggleBtn = document.createElement('button');
+  toggleBtn.type = 'button';
+  toggleBtn.className = 'btn btn-sm';
+  toggleBtn.setAttribute('aria-expanded', String(!isCollapsed));
+  toggleBtn.textContent = isCollapsed ? t('expand', uiLang) : t('collapse', uiLang);
+  toggleBtn.addEventListener('click', onToggleCollapse);
+
+  header.append(titleGroup, toggleBtn);
+  section.appendChild(header);
+
+  if (!isCollapsed) {
+    const grid = document.createElement('div');
+    grid.className = 'morning-edition-grid';
+
+    stories.forEach((art) => {
+      const isVisited = readSet.has(art.id);
+      const item = document.createElement('article');
+      item.className = `morning-edition-item${isVisited ? ' story-visited' : ''}`;
+      item.dir = art.lang === 'ar' ? 'rtl' : 'ltr';
+      item.lang = art.lang || 'en';
+
+      item.appendChild(createMetaEl(art, isVisited, uiLang));
+
+      const headline = document.createElement('h3');
+      headline.className = 'morning-edition-headline';
+      headline.dir = 'auto';
+      headline.appendChild(createHeadlineLink(art, onOpen));
+      item.appendChild(headline);
+
+      item.addEventListener('click', () => onOpen(art));
+      grid.appendChild(item);
+    });
+
+    section.appendChild(grid);
+  }
+
+  container.appendChild(section);
+}
+
+export function renderSavedHeader(container, { count, onExportJson, uiLang = 'en' }) {
+  const card = document.createElement('div');
+  card.className = 'panel-card flex-between';
+  const heading = document.createElement('h2');
+  heading.className = 'panel-heading';
+  heading.style.margin = '0';
+  heading.textContent = `${t('savedArticles', uiLang)} (${count})`;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'btn btn-sm';
+  btn.textContent = t('exportSavedJson', uiLang);
+  btn.addEventListener('click', onExportJson);
+  card.append(heading, btn);
+  container.appendChild(card);
+}
+
+export function renderFeed(container, items, { layout = 'frontpage', readSet, showThumbnails = true, autoRtl = true, lastVisitAt = 0, onOpen, isSavedView = false, onSaveNote = null, uiLang = 'en' }) {
   container.textContent = '';
 
   if (items.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty-state';
-    empty.textContent = 'No stories match your current filters.';
+    empty.textContent = t('noStories', uiLang);
     container.appendChild(empty);
     return;
   }
@@ -277,7 +445,7 @@ export function renderFeed(container, items, { layout = 'frontpage', readSet, sh
     if ((art.publishedAt || 0) > lastVisitAt && (nextArt.publishedAt || 0) <= lastVisitAt) {
       const div = document.createElement('div');
       div.className = 'new-since-divider';
-      div.textContent = 'New since your last visit';
+      div.textContent = t('newSinceVisit', uiLang);
       parent.appendChild(div);
       dividerInserted = true;
     }
@@ -306,7 +474,7 @@ export function renderFeed(container, items, { layout = 'frontpage', readSet, sh
     const leadTitle = document.createElement('h2');
     leadTitle.className = 'lead-headline';
     leadTitle.dir = 'auto';
-    leadTitle.textContent = leadArt.title;
+    leadTitle.appendChild(createHeadlineLink(leadArt, onOpen));
     leadEl.appendChild(leadTitle);
 
     if (leadArt.summary) {
@@ -341,7 +509,7 @@ export function renderFeed(container, items, { layout = 'frontpage', readSet, sh
       const h = document.createElement('h2');
       h.className = 'secondary-headline';
       h.dir = 'auto';
-      h.textContent = art.title;
+      h.appendChild(createHeadlineLink(art, onOpen));
       secEl.appendChild(h);
 
       if (art.summary) {
@@ -370,7 +538,7 @@ export function renderFeed(container, items, { layout = 'frontpage', readSet, sh
     listWrap.className = 'story-list';
     for (let i = listStartIdx; i < grouped.length; i++) {
       const entry = grouped[i];
-      listWrap.appendChild(createStoryRow(entry, { readSet, showThumbnails, autoRtl, onOpen }));
+      listWrap.appendChild(createStoryRow(entry, { readSet, showThumbnails, autoRtl, onOpen, isSavedView, onSaveNote }));
       const nextEntry = grouped[i + 1];
       if (nextEntry) {
         maybeInsertNewSinceDivider(listWrap, entry.article, nextEntry.article);
@@ -380,7 +548,7 @@ export function renderFeed(container, items, { layout = 'frontpage', readSet, sh
   }
 }
 
-export function renderReaderPage(container, { article, extracted, isBookmarked, settings, prevArticle, nextArticle, onBack, onToggleBookmark, onFontSize, onFontPair, onTheme, onTranslate, onNavigate }) {
+export function renderReaderPage(container, { article, extracted, isBookmarked, settings, prevArticle, nextArticle, onBack, onToggleBookmark, onSaveNote, onFontSize, onFontPair, onTheme, onTranslate, onNavigate, uiLang = 'en' }) {
   container.textContent = '';
 
   const page = document.createElement('article');
@@ -393,7 +561,7 @@ export function renderReaderPage(container, { article, extracted, isBookmarked, 
   const backBtn = document.createElement('button');
   backBtn.type = 'button';
   backBtn.className = 'btn btn-sm';
-  backBtn.innerHTML = `${iconHtml('arrowLeft')}<span>Back</span>`;
+  backBtn.innerHTML = `${iconHtml('arrowLeft')}<span>${esc(t('back', uiLang))}</span>`;
   backBtn.addEventListener('click', onBack);
 
   const controls = document.createElement('div');
@@ -456,10 +624,10 @@ export function renderReaderPage(container, { article, extracted, isBookmarked, 
   // Open original
   const origLink = document.createElement('a');
   origLink.className = 'btn btn-sm';
-  origLink.href = article.url;
+  origLink.href = safeHref(article.url);
   origLink.target = '_blank';
   origLink.rel = 'noopener noreferrer';
-  origLink.innerHTML = `<span>Open original</span>${iconHtml('externalLink')}`;
+  origLink.innerHTML = `<span>${esc(t('openOriginal', uiLang))}</span>${iconHtml('externalLink')}`;
   controls.appendChild(origLink);
 
   topbar.append(backBtn, controls);
@@ -480,10 +648,10 @@ export function renderReaderPage(container, { article, extracted, isBookmarked, 
   dateTime.className = 'meta-time';
   if (article.publishedAt) {
     dateTime.dateTime = new Date(article.publishedAt).toISOString();
-    dateTime.textContent = new Intl.DateTimeFormat(undefined, {
+    dateTime.textContent = formatDateTime(article.publishedAt, uiLang, {
       dateStyle: 'medium',
       timeStyle: 'short',
-    }).format(new Date(article.publishedAt));
+    });
   }
 
   const readMins = extracted?.readTimeMins || estimateReadTime(article.summary || '');
@@ -500,6 +668,21 @@ export function renderReaderPage(container, { article, extracted, isBookmarked, 
 
   header.append(kicker, titleEl);
   page.appendChild(header);
+
+  if (isBookmarked && onSaveNote) {
+    const noteWrap = document.createElement('div');
+    noteWrap.className = 'reader-note-box';
+    const noteLabel = document.createElement('label');
+    noteLabel.className = 'popover-label';
+    noteLabel.textContent = 'Personal Note';
+    const noteInput = document.createElement('textarea');
+    noteInput.className = 'saved-note-input';
+    noteInput.placeholder = 'Write a note about this saved article...';
+    noteInput.value = article.note || '';
+    noteInput.addEventListener('change', (e) => onSaveNote(article.id, e.target.value));
+    noteWrap.append(noteLabel, noteInput);
+    page.appendChild(noteWrap);
+  }
 
   // Video embed if YouTube
   const ytUrl = article.videoId ? getYouTubeEmbedUrl(article.videoId) : '';
@@ -575,7 +758,7 @@ export function renderTrendsView(container, { intel, googleTrends, geo, onGeoCha
         </select>
       </div>
       <div class="flex-row" style="margin-top:12px;">
-        ${googleTrends.map((t) => `<a href="${esc(t.url)}" target="_blank" rel="noopener noreferrer" class="filter-chip">${esc(t.title)} (${esc(t.traffic)})</a>`).join('') || '<span class="header-date">Loading trends...</span>'}
+        ${googleTrends.map((t) => `<a href="${esc(safeHref(t.url))}" target="_blank" rel="noopener noreferrer" class="filter-chip">${esc(t.title)} (${esc(t.traffic)})</a>`).join('') || '<span class="header-date">Loading trends...</span>'}
       </div>
     </div>
     <div class="panel-card">
@@ -616,18 +799,27 @@ export function renderSocialHeader(container, { activePlatform, onPlatform, onQu
   });
 }
 
-export function renderSettingsView(container, { sources, profile, onSaveProfile, onToggleSource, onTestSource, onDeleteSource, onExportOpml }) {
+export function renderSettingsView(container, { sources, profile, onSaveProfile, onToggleSource, onMuteSource, onSetPriority, onTestSource, onDeleteSource, onExportOpml, onExportSavedJson }) {
+  const mutedSet = new Set((profile.mutedSources || []).map((s) => String(s).toLowerCase()));
+  const getHealthStatus = (s) => {
+    const st = s.health?.status;
+    return st === 'error' || st === 'degraded' || st === 'dead' ? 'degraded' : 'ok';
+  };
+  const getPriority = (s) => Number(s.priority) || getSourceSignalTier(s.name, s.platform);
+
   container.innerHTML = `
     <div class="panel-card">
       <h2 class="panel-heading">Editorial Rules &amp; Backup</h2>
       <div class="settings-grid">
         <label class="popover-field"><span class="popover-label">Watchlist (comma-separated)</span><input id="setWatch" class="input" value="${esc((profile.watchlist || []).join(', '))}" /></label>
         <label class="popover-field"><span class="popover-label">Muted Words (comma-separated)</span><input id="setMute" class="input" value="${esc((profile.mutedWords || []).join(', '))}" /></label>
+        <label class="popover-field"><span class="popover-label">Muted Sources (comma-separated)</span><input id="setMuteSources" class="input" value="${esc((profile.mutedSources || []).join(', '))}" /></label>
       </div>
       <div class="flex-row" style="margin-top:12px;">
         <button id="saveSetBtn" class="btn btn-primary btn-sm" type="button">Save Rules</button>
         <button id="expOpmlBtn" class="btn btn-sm" type="button">Export OPML</button>
-        <button id="expJsonBtn" class="btn btn-sm" type="button">Export JSON</button>
+        <button id="expSavedJsonBtn" class="btn btn-sm" type="button">Export Saved JSON</button>
+        <button id="expJsonBtn" class="btn btn-sm" type="button">Export Backup JSON</button>
       </div>
     </div>
     <div class="panel-card">
@@ -636,31 +828,46 @@ export function renderSettingsView(container, { sources, profile, onSaveProfile,
         <input id="sourceSearchInput" class="input" type="search" placeholder="Filter sources..." />
       </div>
       <div>
-        ${sources.map((s) => `
+        ${sources.map((s) => {
+          const healthStatus = getHealthStatus(s);
+          const isMuted = mutedSet.has((s.name || '').toLowerCase()) || mutedSet.has(String(s.id || '').toLowerCase());
+          const prio = getPriority(s);
+          return `
           <div class="source-row" data-name="${esc((s.name + ' ' + s.topic).toLowerCase())}">
             <div>
-              <span class="health-dot ${s.health?.status === 'error' || s.health?.status === 'degraded' || s.health?.status === 'dead' ? 'health-err' : 'health-ok'}"></span>
-              <strong>${esc(s.name)}</strong> <span class="header-date">(${esc(s.topic)} · ${s.health?.latencyMs ?? '-'}ms)</span>
+              <span class="health-dot ${healthStatus === 'degraded' ? 'health-err' : 'health-ok'}"></span>
+              <strong>${esc(s.name)}</strong>
+              <span class="source-health-badge is-${healthStatus}">${healthStatus}</span>
+              <span class="header-date">(${esc(s.topic)} · ${s.health?.latencyMs ?? '-'}ms)</span>
             </div>
             <div class="flex-row">
-              <button type="button" class="btn btn-sm" data-test="${s.id}">Test</button>
-              <button type="button" class="btn btn-sm" data-toggle="${s.id}">${s.enabled === false ? 'Enable' : 'Disable'}</button>
-              <button type="button" class="btn btn-sm" data-del="${s.id}" aria-label="Delete source">${iconHtml('close')}</button>
+              <select class="select btn-sm" data-priority="${esc(s.id)}" aria-label="Priority for ${esc(s.name)}">
+                <option value="1" ${prio === 1 ? 'selected' : ''}>P1 High</option>
+                <option value="2" ${prio === 2 ? 'selected' : ''}>P2 Normal</option>
+                <option value="3" ${prio === 3 ? 'selected' : ''}>P3 Low</option>
+              </select>
+              <button type="button" class="btn btn-sm" data-test="${esc(s.id)}">Test</button>
+              <button type="button" class="btn btn-sm${isMuted ? ' btn-accent' : ''}" data-mute="${esc(s.id)}">${isMuted ? 'Unmute' : 'Mute'}</button>
+              <button type="button" class="btn btn-sm" data-toggle="${esc(s.id)}">${s.enabled === false ? 'Enable' : 'Disable'}</button>
+              <button type="button" class="btn btn-sm" data-del="${esc(s.id)}" aria-label="Delete source">${iconHtml('close')}</button>
             </div>
-          </div>
-        `).join('')}
+          </div>`;
+        }).join('')}
       </div>
     </div>
   `;
   const persistSettings = () => {
     profile.watchlist = container.querySelector('#setWatch').value.split(/[,،]/).map((s) => s.trim()).filter(Boolean);
     profile.mutedWords = container.querySelector('#setMute').value.split(/[,،]/).map((s) => s.trim()).filter(Boolean);
+    profile.mutedSources = container.querySelector('#setMuteSources').value.split(/[,،]/).map((s) => s.trim()).filter(Boolean);
     onSaveProfile(profile);
   };
   container.querySelector('#saveSetBtn').addEventListener('click', persistSettings);
   container.querySelector('#setWatch').addEventListener('change', persistSettings);
   container.querySelector('#setMute').addEventListener('change', persistSettings);
+  container.querySelector('#setMuteSources').addEventListener('change', persistSettings);
   container.querySelector('#expOpmlBtn').addEventListener('click', onExportOpml);
+  container.querySelector('#expSavedJsonBtn').addEventListener('click', onExportSavedJson);
   container.querySelector('#expJsonBtn').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(profile, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -676,6 +883,8 @@ export function renderSettingsView(container, { sources, profile, onSaveProfile,
     });
   });
   container.querySelectorAll('[data-test]').forEach((b) => b.addEventListener('click', () => onTestSource(b.dataset.test, b)));
+  container.querySelectorAll('[data-mute]').forEach((b) => b.addEventListener('click', () => onMuteSource(b.dataset.mute)));
+  container.querySelectorAll('[data-priority]').forEach((sel) => sel.addEventListener('change', (e) => onSetPriority(sel.dataset.priority, Number(e.target.value))));
   container.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => onToggleSource(b.dataset.toggle)));
   container.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => onDeleteSource(b.dataset.del)));
 }
